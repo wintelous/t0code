@@ -30,12 +30,14 @@ import {
   planProjectOverridesClear,
   planScopedSettingsClear,
   planScopedSettingsPatch,
+  planUserInstructionsEdit,
   scopedSettingsAreMixed,
   scopedSettingsSource,
   settlePendingScopedWrites,
   type ProjectOverrideEntry,
   type ScopedSettingsPatch,
 } from "./scopedSettings";
+import type { UserInstructionsEdit } from "./userInstructionsEdits";
 
 const readSettings = (environmentId: EnvironmentId) =>
   readEnvironment(environmentId)?.serverConfig?.settings ?? null;
@@ -149,6 +151,18 @@ export function useUpdateScopedSettings() {
     run(
       environments,
       (current) => planScopedSettingsPatch(scope, current, patch, { deviceOnly }),
+      options?.onFailed,
+    );
+}
+
+/** t0: saves an edit of Settings → Agents → Instructions to every selected target. */
+export function useUpdateUserInstructions() {
+  const { scope, environments } = useSettingsScope();
+  const run = useRunScopedPlan();
+  return (edit: UserInstructionsEdit, options?: { readonly onFailed?: () => void }) =>
+    run(
+      environments,
+      (current) => planUserInstructionsEdit(scope, current, edit),
       options?.onFailed,
     );
 }

@@ -109,6 +109,8 @@ import {
   type PullRequestRef,
   WS_METHODS,
   WsRpcGroup,
+  ThreadUserInstructionsError,
+  type ThreadUserInstructionsState,
 } from "@t3tools/contracts";
 import {
   HttpRouter,
@@ -130,6 +132,7 @@ import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
 import * as McpSignIn from "./mcpApps/McpSignIn.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
+import * as UserInstructionsStore from "./userInstructions/UserInstructionsStore.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
@@ -1478,8 +1481,48 @@ export const layerWsRpc = (
       const threadSearch = yield* ThreadSearch.ThreadSearch;
 
       const providerSessionsV2 = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      // t0: optional so test layers without it still build; the server runtime provides it.
+      const userInstructions = yield* Effect.serviceOption(
+        UserInstructionsStore.UserInstructionsStore,
+      );
       const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
       const mcpSignIn = yield* McpSignIn.McpSignIn;
+      // t0: the thread's active provider conversation, which holds its delivered instructions.
+      const threadUserInstructions = Effect.fnUntraced(
+        function* (threadId: ThreadId, action: "read" | "update") {
+          const projection = yield* threadManagement.getThreadRecords(threadId, [
+            "providerThreads",
+          ]);
+          const providerThread =
+            projection.providerThreads.find(
+              (candidate) => candidate.id === projection.thread.activeProviderThreadId,
+            ) ?? projection.providerThreads.at(-1);
+          if (providerThread === undefined || Option.isNone(userInstructions)) {
+            return {
+              delivered: null,
+              deliveredAt: null,
+              updateAvailable: false,
+              problems: [],
+            } satisfies ThreadUserInstructionsState;
+          }
+          const conversation = {
+            providerThreadId: providerThread.id,
+            projectId: projection.thread.projectId,
+            driver: providerThread.driver,
+          };
+          if (action === "update") yield* userInstructions.value.update(conversation);
+          return yield* userInstructions.value.state(conversation);
+        },
+        Effect.mapError(
+          (cause) =>
+            new ThreadUserInstructionsError({
+              message:
+                cause._tag === "UserInstructionsUndeliverableError"
+                  ? cause.message
+                  : "Could not read this thread's instructions.",
+            }),
+        ),
+      );
       const analytics = yield* AnalyticsService.AnalyticsService;
       const originProps = clientAnalyticsProps;
       const recordClientCommandAnalytics = (command: OrchestrationV2Command) => {
@@ -2929,6 +2972,10 @@ export const layerWsRpc = (
           withPullRequestViewer(input, pullRequests.diffFileContents(input)),
         [WS_METHODS.pullRequestsFilesViewed]: (input) =>
           withPullRequestViewer(input, pullRequests.filesViewed(input)),
+        [WS_METHODS.threadsUserInstructions]: (input) =>
+          threadUserInstructions(input.threadId, "read"),
+        [WS_METHODS.threadsUpdateUserInstructions]: (input) =>
+          threadUserInstructions(input.threadId, "update"),
         [WS_METHODS.pullRequestsChangeBreakdown]: (input) =>
           withPullRequestViewer(input, pullRequests.changeBreakdown(input)),
         [WS_METHODS.pullRequestsSetFilesViewed]: (input) =>

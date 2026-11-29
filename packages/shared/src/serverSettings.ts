@@ -281,6 +281,7 @@ function mergeProjectSettingsOverridesPatch(
       continue;
     }
     const storedProviderInstances = current[projectId]?.providerInstances;
+    const storedUserInstructions = current[projectId]?.userInstructions;
     next.set(projectId, {
       // Preserve downgraded storage, but reject new unknown writes so clients can detect unsupported settings.
       ...pickOverrideKeys(current[projectId], false),
@@ -288,6 +289,10 @@ function mergeProjectSettingsOverridesPatch(
       ...(Object.hasOwn(entry, "providerInstances") || storedProviderInstances === undefined
         ? {}
         : { providerInstances: storedProviderInstances }),
+      // t0: like providerInstances, clients that predate instructions must not wipe them.
+      ...(Object.hasOwn(entry, "userInstructions") || storedUserInstructions === undefined
+        ? {}
+        : { userInstructions: storedUserInstructions }),
     });
   }
   return Object.fromEntries(next);

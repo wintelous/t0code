@@ -195,6 +195,10 @@
       "types": "./src/projectSettings.ts",
       "import": "./src/projectSettings.ts"
     },
+    "./userInstructions": {
+      "types": "./src/userInstructions.ts",
+      "import": "./src/userInstructions.ts"
+    },
     "./t3ProjectFile": {
       "types": "./src/t3ProjectFile.ts",
       "import": "./src/t3ProjectFile.ts"

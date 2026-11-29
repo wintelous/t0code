@@ -539,6 +539,25 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
         (yield* sessionHeaderNamesCwd(input.initialNativeThreadId))
           ? input.initialNativeThreadId
           : undefined;
+      // t0: the extension reads this before each run, so an Update applies from the next one.
+      const userInstructionsPath = path.join(
+        host.paths.providerStatusCacheDir,
+        "user-instructions",
+        `${input.providerSessionId}.md`,
+      );
+      let writtenUserInstructions: string | undefined;
+      const writeUserInstructions = Effect.fnUntraced(function* (text: string) {
+        if (text === writtenUserInstructions) return;
+        yield* fileSystem.makeDirectory(path.dirname(userInstructionsPath), { recursive: true });
+        yield* fileSystem.writeFileString(userInstructionsPath, text);
+        writtenUserInstructions = text;
+      });
+      yield* writeUserInstructions(input.runtimePolicy.userInstructions?.text ?? "").pipe(
+        Effect.catch((cause) =>
+          protocolError(`Could not prepare your instructions for Pi: ${String(cause)}`),
+        ),
+      );
+      yield* Effect.addFinalizer(() => fileSystem.remove(userInstructionsPath).pipe(Effect.ignore));
       const startConnection = Effect.fnUntraced(function* (sessionPath?: string) {
         const connectionScope = yield* Scope.fork(scope, "sequential");
         return yield* Effect.gen(function* () {
@@ -550,6 +569,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             extensionPath,
             sessionPath,
             runtimeMode: input.runtimePolicy.runtimeMode,
+            userInstructionsPath,
           });
           const scopedLaunch = yield* agentScope.wrap({
             command: options.settings.binaryPath || "pi",
@@ -3486,6 +3506,11 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                 Effect.ignore,
               );
             }
+            yield* writeUserInstructions(turnInput.runtimePolicy.userInstructions?.text ?? "").pipe(
+              Effect.catch((cause) =>
+                protocolError(`Could not update your instructions for Pi: ${String(cause)}`),
+              ),
+            );
             // Resolve attachments before turn installation so failures cannot strand activeTurn.
             // Inject instructions through before_agent_start; wrapping user text breaks slash-command expansion.
             const compactCommand = continuation

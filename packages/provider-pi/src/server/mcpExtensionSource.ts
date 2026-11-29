@@ -8,6 +8,8 @@ export const T3_MCP_URL_ENV = "T3_MCP_URL";
 export const T3_MCP_BEARER_ENV = "T3_MCP_BEARER_TOKEN";
 export const T3_PI_RUNTIME_MODE_ENV = "T3_PI_RUNTIME_MODE";
 export const T3_PI_MCP_EXTENSION_PATH_ENV = "T3_PI_MCP_EXTENSION_PATH";
+/** t0: a file holding the user's standing instructions for this Pi process. */
+export const T0_PI_USER_INSTRUCTIONS_PATH_ENV = "T0_PI_USER_INSTRUCTIONS_PATH";
 export const PI_T3_SERVICE_TIER_COMMAND = "t3-service-tier";
 
 // These tools trigger file-change approvals, bypassed by Auto-accept edits.
@@ -24,6 +26,7 @@ const URL_ENV = ${JSON.stringify(T3_MCP_URL_ENV)};
 const TOKEN_ENV = ${JSON.stringify(T3_MCP_BEARER_ENV)};
 const RUNTIME_MODE_ENV = ${JSON.stringify(T3_PI_RUNTIME_MODE_ENV)};
 const EXTENSION_PATH_ENV = ${JSON.stringify(T3_PI_MCP_EXTENSION_PATH_ENV)};
+const USER_INSTRUCTIONS_PATH_ENV = ${JSON.stringify(T0_PI_USER_INSTRUCTIONS_PATH_ENV)};
 const ORCHESTRATION_INSTRUCTIONS = ${JSON.stringify(T0_CODE_ORCHESTRATION_INSTRUCTIONS.trim())};
 const PULL_REQUEST_LINKING_INSTRUCTIONS = ${JSON.stringify(PULL_REQUEST_LINKING_INSTRUCTIONS)};
 const SERVICE_TIER_COMMAND = ${JSON.stringify(PI_T3_SERVICE_TIER_COMMAND)};
@@ -339,6 +342,22 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     }
     if (changed) return replacement;
   });
+
+  // t0: the user's standing instructions, also without the MCP bridge. T0 Code rewrites the
+  // file when the conversation's instructions change, so each run reads it again.
+  const userInstructionsPath = env(USER_INSTRUCTIONS_PATH_ENV);
+  if (userInstructionsPath !== undefined) {
+    pi.on("before_agent_start", async (event) => {
+      const text = (await NodeFSP.readFile(userInstructionsPath, "utf8")).trim();
+      if (text.length === 0) return undefined;
+      const sections = event.systemPromptOptions?.sections;
+      if (sections && typeof sections === "object" && event.systemPromptOptions?.forceSystemPrompt === undefined) {
+        sections.t0_user_instructions = text;
+        return undefined;
+      }
+      return { systemPrompt: event.systemPrompt + "\\n\\n" + text };
+    });
+  }
 
   // Pi deliberately leaves permission policy to extensions. T0 Code's injected
   // bridge uses Pi's public blocking tool hook so the shared runtime modes

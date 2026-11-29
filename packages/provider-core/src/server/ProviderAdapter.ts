@@ -31,6 +31,7 @@ import {
   ProviderThreadId,
   ProviderTurnId,
   RuntimeMode,
+  ResolvedUserInstructions,
   RuntimeRequestId,
   RunAttemptId,
   RunId,
@@ -74,6 +75,8 @@ export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
    */
   maxRuntimeMode: Schema.optional(RuntimeMode),
   workspace: Schema.optional(ProviderAdapterV2RuntimeWorkspace),
+  /** t0: the user's standing instructions this provider conversation received. */
+  userInstructions: Schema.optional(ResolvedUserInstructions),
 });
 export type ProviderAdapterV2RuntimePolicy = typeof ProviderAdapterV2RuntimePolicy.Type;
 

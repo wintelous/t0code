@@ -805,6 +805,11 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
     assert.notEqual(keyFor("/repos/api"), initialKey);
     assert.notEqual(keyFor("/repos/api"), keyFor("/repos/api-moved"));
     assert.equal(keyFor("/repos/api"), keyFor("/repos/api"));
+    // t0: the system prompt carries the user's instructions, so an Update needs a new query.
+    const instructionsKey = (hash?: string) =>
+      ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(queryPolicy, overrides, undefined, hash);
+    assert.equal(instructionsKey(), initialKey);
+    assert.notEqual(instructionsKey("a"), instructionsKey("b"));
   });
 
   it("matches the read-only allowlist to the orchestrator toolkit annotations", () => {

@@ -45,6 +45,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as UserInstructionsStore from "../userInstructions/UserInstructionsStore.ts";
 import {
   makeRestoreMissingWorktree,
   ThreadWorktreeRestore,
@@ -324,6 +325,10 @@ export const layer: Layer.Layer<
     const restoreMissingWorktree = yield* makeRestoreMissingWorktree;
     const worktreeRestore = yield* ThreadWorktreeRestore;
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
+    // t0: optional so test layers without it keep working; the server runtime provides it.
+    const userInstructionsStore = yield* Effect.serviceOption(
+      UserInstructionsStore.UserInstructionsStore,
+    );
 
     // Build draining callbacks outside startup scope so they cannot retain full thread history.
     const makeRunControls = (input: {
@@ -958,7 +963,32 @@ export const layer: Layer.Layer<
         });
         return;
       }
-      const resolvedRuntimePolicy = resolvedPolicy.success;
+      const deliveredInstructions = Option.isNone(userInstructionsStore)
+        ? null
+        : yield* userInstructionsStore.value
+            .forConversation({
+              providerThreadId: providerThread.id,
+              projectId: projection.thread.projectId,
+              driver: providerThread.driver,
+            })
+            .pipe(Effect.result);
+      if (deliveredInstructions?._tag === "Failure") {
+        // t0: never run without instructions the user configured, and never cut them silently.
+        yield* settleStartFailure({
+          signal: "user-instructions-undeliverable",
+          title: "Your instructions can't be sent",
+          error: deliveredInstructions.failure,
+          message: deliveredInstructions.failure.message,
+        });
+        return;
+      }
+      const resolvedRuntimePolicy =
+        deliveredInstructions === null || deliveredInstructions.success === null
+          ? resolvedPolicy.success
+          : ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+              ...resolvedPolicy.success,
+              userInstructions: deliveredInstructions.success,
+            });
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
       const existingSessionProjection = projection.providerSessions.find(
         (candidate) => candidate.id === providerSessionId,

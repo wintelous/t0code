@@ -6,6 +6,7 @@ import {
   T3_MCP_URL_ENV,
   T3_PI_RUNTIME_MODE_ENV,
   T3_PI_MCP_EXTENSION_PATH_ENV,
+  T0_PI_USER_INSTRUCTIONS_PATH_ENV,
 } from "./mcpExtensionSource.ts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -70,6 +71,27 @@ describe("pi T0 Code MCP injection", () => {
     assert.equal(launch.env[T3_MCP_BEARER_ENV], "secret-pi-token");
     assert.equal(launch.env[T3_PI_RUNTIME_MODE_ENV], "approval-required");
     assert.equal(launch.env[T3_PI_MCP_EXTENSION_PATH_ENV], "/tmp/cache/pi-t3-mcp-extension.ts");
+    assert.isUndefined(launch.env[T0_PI_USER_INSTRUCTIONS_PATH_ENV]);
+    const withInstructions = buildPiRpcLaunch({
+      launchArgs: [],
+      environment: { [T0_PI_USER_INSTRUCTIONS_PATH_ENV]: "/inherited/elsewhere.md" },
+      mcpSession: undefined,
+      extensionPath: "/tmp/cache/pi-t3-mcp-extension.ts",
+      userInstructionsPath: "/tmp/cache/user-instructions/session.md",
+    });
+    // The extension reads instructions even without the MCP bridge.
+    assert.equal(
+      withInstructions.env[T0_PI_USER_INSTRUCTIONS_PATH_ENV],
+      "/tmp/cache/user-instructions/session.md",
+    );
+    assert.isUndefined(
+      buildPiRpcLaunch({
+        launchArgs: [],
+        environment: { [T0_PI_USER_INSTRUCTIONS_PATH_ENV]: "/inherited/elsewhere.md" },
+        mcpSession: undefined,
+        extensionPath: undefined,
+      }).env[T0_PI_USER_INSTRUCTIONS_PATH_ENV],
+    );
 
     const permissionOnly = buildPiRpcLaunch({
       launchArgs: [],

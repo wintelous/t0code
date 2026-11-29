@@ -154,4 +154,22 @@ describe("buildRuntimeInstructions", () => {
     assert.include(block, `\n- Not listed: ${128 - shown} more\n</workspace_folders>`);
     assert.isBelow(new TextEncoder().encode(block).length, 4000);
   });
+
+  it("adds the user's standing instructions without depending on T0 Code's MCP tools", () => {
+    const text = buildRuntimeInstructions({
+      harness: "OpenCode",
+      runtimePolicy: {
+        cwd: "/work/app",
+        userInstructions: {
+          hash: "h",
+          text: "<user_instructions>prefs</user_instructions>",
+          entries: [],
+          blocks: [],
+          bytes: 44,
+        },
+      },
+    });
+    assert.isTrue(text.endsWith("<user_instructions>prefs</user_instructions>"));
+    assert.notInclude(buildRuntimeInstructions({ harness: "OpenCode" }), "user_instructions");
+  });
 });

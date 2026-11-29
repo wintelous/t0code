@@ -270,6 +270,11 @@ import {
   PullRequestUpdateInput,
 } from "./pullRequest.ts";
 import {
+  ThreadUserInstructionsError,
+  ThreadUserInstructionsInput,
+  ThreadUserInstructionsState,
+} from "./userInstructions.ts";
+import {
   RelayClientInstallFailedError,
   RelayClientInstallProgressEventSchema,
   RelayClientStatusSchema,
@@ -675,6 +680,9 @@ export const WS_METHODS = {
   pullRequestsThreadComments: "pullRequests.threadComments",
   pullRequestsDiffFileContents: "pullRequests.diffFileContents",
   pullRequestsFilesViewed: "pullRequests.filesViewed",
+  // t0: what a thread's agent conversation received from Settings → Agents → Instructions.
+  threadsUserInstructions: "threads.userInstructions",
+  threadsUpdateUserInstructions: "threads.updateUserInstructions",
   pullRequestsChangeBreakdown: "pullRequests.changeBreakdown",
   pullRequestsSetFilesViewed: "pullRequests.setFilesViewed",
   pullRequestsRunAction: "pullRequests.runAction",
@@ -1308,6 +1316,18 @@ const WsPullRequestsDiffFileContentsRpc = Rpc.make(WS_METHODS.pullRequestsDiffFi
   payload: PullRequestDiffFileContentsInput,
   success: PullRequestDiffFileContentsResult,
   error: PullRequestRpcError,
+});
+
+const WsThreadsUserInstructionsRpc = Rpc.make(WS_METHODS.threadsUserInstructions, {
+  payload: ThreadUserInstructionsInput,
+  success: ThreadUserInstructionsState,
+  error: ThreadUserInstructionsError,
+});
+
+const WsThreadsUpdateUserInstructionsRpc = Rpc.make(WS_METHODS.threadsUpdateUserInstructions, {
+  payload: ThreadUserInstructionsInput,
+  success: ThreadUserInstructionsState,
+  error: ThreadUserInstructionsError,
 });
 
 const WsPullRequestsFilesViewedRpc = Rpc.make(WS_METHODS.pullRequestsFilesViewed, {
@@ -2579,6 +2599,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsPullRequestsThreadCommentsRpc,
   WsPullRequestsDiffFileContentsRpc,
   WsPullRequestsFilesViewedRpc,
+  WsThreadsUserInstructionsRpc,
+  WsThreadsUpdateUserInstructionsRpc,
   WsPullRequestsChangeBreakdownRpc,
   WsPullRequestsSetFilesViewedRpc,
   WsPullRequestsRunActionRpc,

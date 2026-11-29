@@ -1,3 +1,4 @@
+import type { UserInstructionsEdit } from "./userInstructionsEdits";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   ClientSettingsSchema,
@@ -416,6 +417,61 @@ export function planScopedSettingsPatch(
               ? m(msg("Connect {environment} to save this setting.", { environment: scope.label }))
               : m(msg("Connect an environment to save this setting."));
   return { clientPatch, hasClientWrite, serverWrites, unavailableReason };
+}
+
+/** t0: applies an instructions edit to each selected environment's own copy. */
+export function planUserInstructionsEdit(
+  scope: ResolvedSettingsScope,
+  environments: readonly ScopedSettingsEnvironment[],
+  edit: UserInstructionsEdit,
+) {
+  const serverWrites: ScopedServerWrite[] =
+    scope.kind === "project" || scope.kind === "checkout"
+      ? projectOverrideWrites(scope, environments, (current, settings) => {
+          const next = edit.project(current.userInstructions ?? {}, settings);
+          return next === null ? current : { ...current, userInstructions: next };
+        }).filter((write) =>
+          Object.entries(write.patch.projectSettingsOverrides ?? {}).some(
+            ([projectId, entry]) =>
+              !Equal.equals(
+                entry,
+                write.previous.projectSettingsOverrides[projectId as ProjectId] ?? {},
+              ),
+          ),
+        )
+      : scope.kind === "all" || scope.kind === "environment"
+        ? selectScopedSettingsEnvironments(scope, environments, null).connectedEnvironments.flatMap(
+            (environment) => {
+              const previous = environment.serverConfig?.settings;
+              const next = previous && edit.environment(previous.userInstructionBlocks);
+              return previous && next
+                ? [
+                    {
+                      environmentId: environment.environmentId,
+                      label: environment.label,
+                      previous,
+                      patch: { userInstructionBlocks: [...next] },
+                    },
+                  ]
+                : [];
+            },
+          )
+        : [];
+  const hasTarget =
+    scope.kind === "project" || scope.kind === "checkout"
+      ? scope.members.length > 0
+      : selectScopedSettingsEnvironments(scope, environments, null).connectedEnvironments.length >
+        0;
+  return {
+    clientPatch: {} as ClientSettingsPatch,
+    hasClientWrite: false,
+    serverWrites,
+    unavailableReason: hasTarget
+      ? null
+      : scope.kind === "unavailable"
+        ? scope.message
+        : m(msg("Connect an environment to save this setting.")),
+  };
 }
 
 export function planScopedSettingsClear(
