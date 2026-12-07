@@ -1,4 +1,5 @@
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
+import { hashUserInstructions } from "@t3tools/shared/userInstructions";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeUtil from "node:util";
 import { AgentScope } from "@t3tools/shared/AgentScope";
@@ -543,10 +544,11 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
           ? input.initialNativeThreadId
           : undefined;
       // t0: the extension reads this before each run, so an Update applies from the next one.
+      // Session ids are long and contain ":", which file names on Windows reject.
       const userInstructionsPath = path.join(
         host.paths.providerStatusCacheDir,
         "user-instructions",
-        `${input.providerSessionId}.md`,
+        `${hashUserInstructions(input.providerSessionId)}.md`,
       );
       let writtenUserInstructions: string | undefined;
       const writeUserInstructions = Effect.fnUntraced(function* (text: string) {
