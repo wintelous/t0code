@@ -7,6 +7,7 @@ import { vi } from "vite-plus/test";
 import { layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
 import { withRelayClientTracing } from "@t3tools/shared/relayTracing";
 
+import { setConnectionTracesEnabled } from "./diagnosticsSetting";
 import * as Tracing from "./tracing";
 
 vi.mock("expo-constants", () => ({
@@ -17,10 +18,8 @@ vi.mock("expo-constants", () => ({
   },
 }));
 
-// t0: relay tracing is removed (TELEMETRY-REGISTER.md T0-TEL-03), so spans must never be exported.
-it.effect("keeps application effects intact and exports nothing", () => {
-  const fetchFn = vi.fn<typeof fetch>(async () => new Response(null, { status: 202 }));
-  const layerTracing = Tracing.layerFromConfig(
+const layerTracingTo = (fetchFn: typeof fetch) =>
+  Tracing.layerFromConfig(
     {
       tracesUrl: "https://api.axiom.test/v1/traces",
       tracesDataset: "mobile-traces",
@@ -32,6 +31,13 @@ it.effect("keeps application effects intact and exports nothing", () => {
       serviceVersion: "1.2.3",
     },
   ).pipe(Layer.provide(layerRemoteHttpClient(fetchFn)));
+
+// t0: relay tracing is removed (TELEMETRY-REGISTER.md T0-TEL-03), so spans are never exported,
+// even with connection traces switched on.
+it.effect.each([false, true])("exports nothing and preserves typed failures (%s)", (enabled) => {
+  setConnectionTracesEnabled(enabled);
+  const fetchFn = vi.fn<typeof fetch>(async () => new Response(null, { status: 202 }));
+  const layerTracing = layerTracingTo(fetchFn);
   const failure = { durationNanos: 1n };
   const layerTracedApplication = Layer.effectDiscard(
     Effect.fail(failure).pipe(

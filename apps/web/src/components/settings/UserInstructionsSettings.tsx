@@ -12,7 +12,7 @@ import {
   userInstructionBlockBytesLeft,
 } from "@t3tools/shared/userInstructions";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import { useState } from "react";
 
 import { useEnvironmentProviders } from "../../state/environments";
@@ -118,7 +118,7 @@ export function UserInstructionsSettingsPanel() {
     update(
       addBlock({
         id: newUserInstructionBlockId(),
-        title: gt("New instructions"),
+        title: gt`New instructions`,
         text: "",
         enabled: true,
       }),
@@ -128,29 +128,25 @@ export function UserInstructionsSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection
         id="user-instructions"
-        title={gt("Instructions")}
+        title={gt`Instructions`}
         headerAction={
           <Button size="compact" variant="outline" disabled={!canWrite} onClick={add}>
             <PlusIcon />
-            {gt("Add block")}
+            {gt`Add block`}
           </Button>
         }
       >
         <div className="flex flex-col gap-3 px-4 py-3.5 text-muted-foreground text-sm">
           <p>
-            {gt(
-              "Standing instructions every new agent session receives: where your knowledge base is, how output should look, how to handle sensitive data, how to structure commits. Projects inherit these blocks and can change or add their own.",
-            )}
+            {gt`Standing instructions every new agent session receives: where your knowledge base is, how output should look, how to handle sensitive data, how to structure commits. Projects inherit these blocks and can change or add their own.`}
           </p>
           <p>
-            {gt(
-              "New sessions get the current blocks. A running conversation keeps what it started with until you update it from the thread. Instructions are guidance for the model, not enforcement.",
-            )}
+            {gt`New sessions get the current blocks. A running conversation keeps what it started with until you update it from the thread. Instructions are guidance for the model, not enforcement.`}
           </p>
         </div>
         {rows.length === 0 ? (
           <div className="border-t px-4 py-6 text-center text-muted-foreground text-sm">
-            {gt("No instructions yet.")}
+            {gt`No instructions yet.`}
           </div>
         ) : (
           rows.map((row, index) => (
@@ -214,31 +210,28 @@ function BlockCard(props: {
           size="sm"
           className="min-w-40 flex-1"
           value={mixed.has("title") ? "" : block.title}
-          placeholder={mixed.has("title") ? gt("Mixed") : gt("Title")}
+          placeholder={mixed.has("title") ? gt`Mixed` : gt`Title`}
           disabled={!canWrite}
-          aria-label={gt("Block title")}
+          aria-label={gt`Block title`}
           onCommit={(title) => props.onEdit({ title: title.trim() })}
         />
-        {inherited ? <Badge variant="outline">{gt("Inherited")}</Badge> : null}
+        {inherited ? <Badge variant="outline">{gt`Inherited`}</Badge> : null}
         {props.isProjectScope && block.source === "project" ? (
-          <Badge variant="info">{gt("This project")}</Badge>
+          <Badge variant="info">{gt`This project`}</Badge>
         ) : null}
         {block.overridden.length > 0 ? (
-          <Badge variant="warning">{gt("Changed in this project")}</Badge>
+          <Badge variant="warning">{gt`Changed in this project`}</Badge>
         ) : null}
         {row.present < row.total ? (
           <Badge variant="secondary">
-            {gt("On {present} of {total} environments", {
-              present: row.present,
-              total: row.total,
-            })}
+            {gt`On ${{ present: row.present }} of ${{ total: row.total }} environments`}
           </Badge>
         ) : null}
         <Switch
           checked={block.enabled}
           mixed={mixed.has("enabled")}
           disabled={!canWrite}
-          aria-label={gt("Send this block")}
+          aria-label={gt`Send this block`}
           onCheckedChange={(enabled) => props.onEdit({ enabled })}
         />
         {!inherited ? (
@@ -247,7 +240,7 @@ function BlockCard(props: {
               size="icon-sm"
               variant="ghost-muted"
               disabled={!canWrite || props.isFirst}
-              aria-label={gt("Move up")}
+              aria-label={gt`Move up`}
               onClick={() => props.onMove(-1)}
             >
               <ArrowUpIcon />
@@ -256,7 +249,7 @@ function BlockCard(props: {
               size="icon-sm"
               variant="ghost-muted"
               disabled={!canWrite || props.isLast}
-              aria-label={gt("Move down")}
+              aria-label={gt`Move down`}
               onClick={() => props.onMove(1)}
             >
               <ArrowDownIcon />
@@ -265,7 +258,7 @@ function BlockCard(props: {
               size="icon-sm"
               variant="ghost-destructive"
               disabled={!canWrite}
-              aria-label={gt("Delete block")}
+              aria-label={gt`Delete block`}
               onClick={props.onRemove}
             >
               <Trash2Icon />
@@ -274,7 +267,7 @@ function BlockCard(props: {
         ) : block.overridden.length > 0 ? (
           <Button size="compact" variant="ghost-muted" disabled={!canWrite} onClick={props.onReset}>
             <RotateCcwIcon />
-            {gt("Reset to inherited")}
+            {gt`Reset to inherited`}
           </Button>
         ) : null}
       </div>
@@ -283,18 +276,18 @@ function BlockCard(props: {
         rows={4}
         defaultValue={mixed.has("text") ? "" : block.text}
         disabled={!canWrite}
-        aria-label={gt("Instructions text")}
+        aria-label={gt`Instructions text`}
         placeholder={
           mixed.has("text")
-            ? gt("Mixed. Enter text to apply to all selected targets.")
-            : gt("For example: Before answering questions about our services, read ~/notes/kb.")
+            ? gt`Mixed. Enter text to apply to all selected targets.`
+            : gt`For example: Before answering questions about our services, read ~/notes/kb.`
         }
         onBlur={(event) => {
           if (event.target.value !== block.text) props.onEdit({ text: event.target.value });
         }}
       />
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <span className="text-muted-foreground">{gt("Providers:")}</span>
+        <span className="text-muted-foreground">{gt`Providers:`}</span>
         <Button
           size="compact"
           variant={providerSet.size === 0 ? "secondary" : "ghost-muted"}
@@ -302,7 +295,7 @@ function BlockCard(props: {
           aria-pressed={providerSet.size === 0}
           onClick={() => props.onEdit({ providers: null })}
         >
-          {gt("All")}
+          {gt`All`}
         </Button>
         {props.drivers.map((driver) => (
           <Button
@@ -316,15 +309,15 @@ function BlockCard(props: {
             {driverLabel(driver)}
           </Button>
         ))}
-        {mixed.has("providers") ? <Badge variant="secondary">{gt("Mixed")}</Badge> : null}
+        {mixed.has("providers") ? <Badge variant="secondary">{gt`Mixed`}</Badge> : null}
         <span
           className={
             bytesLeft < 0 ? "ms-auto text-destructive-foreground" : "ms-auto text-muted-foreground"
           }
         >
           {bytesLeft < 0
-            ? gt("{bytes} bytes over the block limit", { bytes: -bytesLeft })
-            : gt("{bytes} bytes left", { bytes: bytesLeft })}
+            ? gt`${{ bytes: -bytesLeft }} bytes over the block limit`
+            : gt`${{ bytes: bytesLeft }} bytes left`}
         </span>
       </div>
       {row.present < row.total && !props.isProjectScope ? (
@@ -335,7 +328,7 @@ function BlockCard(props: {
             disabled={!canWrite}
             onClick={props.onAddToMissing}
           >
-            {gt("Add to the other environments")}
+            {gt`Add to the other environments`}
           </Button>
         </div>
       ) : null}
@@ -346,23 +339,19 @@ function BlockCard(props: {
 function problemText(gt: ReturnType<typeof useGT>, problem: UserInstructionsProblem) {
   switch (problem.kind) {
     case "block_too_large":
-      return gt("A block is {bytes} bytes as sent; the limit is {max}.", {
-        bytes: problem.bytes,
-        max: problem.maxBytes,
-      });
+      return gt`A block is ${{ bytes: problem.bytes }} bytes as sent; the limit is ${{ max: problem.maxBytes }}.`;
     case "total_too_large":
-      return gt("All blocks together are {bytes} bytes as sent; the limit is {max}.", {
-        bytes: problem.bytes,
-        max: problem.maxBytes,
-      });
-    case "too_many_blocks":
-      return gt(
-        "{count, plural, one {# block applies; the limit is {max}.} other {# blocks apply; the limit is {max}.}}",
+      return gt`All blocks together are ${{ bytes: problem.bytes }} bytes as sent; the limit is ${{ max: problem.maxBytes }}.`;
+    case "too_many_blocks": {
+      const { count, max } = problem;
+      return gt`${plural(
+        { count },
         {
-          count: problem.count,
-          max: problem.max,
+          one: part`${{ count }} block applies; the limit is ${{ max }}.`,
+          other: part`${{ count }} blocks apply; the limit is ${{ max }}.`,
         },
-      );
+      )}`;
+    }
   }
 }
 
@@ -379,10 +368,10 @@ function InstructionsPreview(props: { readonly drivers: readonly ProviderDriverK
   return (
     <SettingsSection
       id="user-instructions-preview"
-      title={gt("What a new session receives")}
+      title={gt`What a new session receives`}
       headerAction={
         <Select value={driver} onValueChange={(value) => value && setChosen(value)}>
-          <SelectTrigger size="sm" className="w-44" aria-label={gt("Preview provider")}>
+          <SelectTrigger size="sm" className="w-44" aria-label={gt`Preview provider`}>
             <SelectValue>{driverLabel(driver)}</SelectValue>
           </SelectTrigger>
           <SelectPopup>
@@ -398,7 +387,7 @@ function InstructionsPreview(props: { readonly drivers: readonly ProviderDriverK
       <div className="flex flex-col gap-2 px-4 py-3.5 text-sm">
         {targets.length > 1 ? (
           <p className="text-muted-foreground text-xs">
-            {gt("Shown for {target}.", { target: target.label })}
+            {gt`Shown for ${{ target: target.label }}.`}
           </p>
         ) : null}
         {problems.length > 0 ? (
@@ -408,21 +397,17 @@ function InstructionsPreview(props: { readonly drivers: readonly ProviderDriverK
                 {problemText(gt, problem)}
               </li>
             ))}
-            <li>{gt("Sessions won't start until the instructions fit.")}</li>
+            <li>{gt`Sessions won't start until the instructions fit.`}</li>
           </ul>
         ) : resolved === null ? (
-          <p className="text-muted-foreground">{gt("No block applies to this provider.")}</p>
+          <p className="text-muted-foreground">{gt`No block applies to this provider.`}</p>
         ) : (
           <>
             <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-muted/40 p-3 font-mono text-xs">
               {resolved.text}
             </pre>
             <p className="text-muted-foreground text-xs">
-              {gt("{bytes} of {max} bytes, about {tokens} tokens", {
-                bytes,
-                max: USER_INSTRUCTIONS_TOTAL_MAX_BYTES,
-                tokens: Math.ceil(bytes / 4),
-              })}
+              {gt`${{ bytes }} of ${{ max: USER_INSTRUCTIONS_TOTAL_MAX_BYTES }} bytes, about ${{ tokens: Math.ceil(bytes / 4) }} tokens`}
             </p>
           </>
         )}

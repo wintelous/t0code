@@ -112,6 +112,19 @@ on that machine. Existing threads stay where they started. If resource checks ar
 unavailable or all eligible machines are full, choose a machine manually to continue.
 Mobile keeps its manual environment selection.
 
+T0 Code learns which machines stay online. A machine that is online less than 22 hours on most
+days, such as a laptop, counts as often offline after two days of use. While another machine is
+connected or connecting, mobile loads without waiting for it and does not report it as failing to
+connect. Load balancing picks it only when no other machine can take the thread. There is no
+setting.
+
+### Name your environments
+
+Environments use their machine's name. To rename one on every device, choose **Rename…** from its
+menu in **Settings → Environments**, run `t0c environment name "Big Box"` on the host, or set
+`"environmentName"` in its `userdata/settings.json`. Connected devices show the new name right
+away.
+
 ### Tailscale HTTPS
 
 Join both devices to the same tailnet. In the desktop app, enable **Tailscale

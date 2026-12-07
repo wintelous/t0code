@@ -86,6 +86,10 @@ export const MAX_REPORTS_PER_TURN = 3;
 // Reports from no turn, such as `t0c feedback`, have no turn to count in.
 export const MAX_REPORTS_OUTSIDE_TURNS_PER_HOUR = 10;
 
+// One machine sends a problem (a subject and the failed call it follows) once in this long, so a
+// day's reports of a problem count machines. Repeats are kept here and not sent.
+export const REPEAT_REPORT_WINDOW_HOURS = 24;
+
 export class FeedbackLimitError extends Schema.TaggedError<FeedbackLimitError>()(
   "FeedbackLimitError",
   { scope: Schema.Literals(["turn", "hour", "cards"]) },
@@ -125,8 +129,8 @@ export class FeedbackStorageError extends Schema.TaggedError<FeedbackStorageErro
 /** The MCP client label `t0c feedback` signs in with, so its reports count as `cli`. */
 export const FEEDBACK_CLI_CLIENT_LABEL = "t0c feedback cli";
 
-/** Listed `t0c` command paths a report may name. A CLI test keeps this in step with binCli. */
-export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
+/** Listed `t0c` command paths a report may name. */
+const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t0c",
   "t0c help",
   "t0c serve",
@@ -143,6 +147,7 @@ export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t0c auth session list",
   "t0c auth session revoke",
   "t0c environment",
+  "t0c environment name",
   "t0c environment link",
   "t0c environment list",
   "t0c environment unlink",
@@ -166,6 +171,7 @@ export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t0c workflow resume",
   "t0c workflow cancel",
   "t0c workflow signal",
+  "t0c workflow withdraw",
   "t0c workflow questions",
   "t0c workflow hooks",
   "t0c workflow store",
@@ -201,15 +207,15 @@ export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t0c connect login",
   "t0c connect logout",
   "t0c connect publish",
+  "t0c connect request",
+  "t0c connect request status",
+  "t0c connect request cancel",
   "t0c connect status",
   "t0c connect unlink",
 ];
 
 export type FeedbackInput = typeof FeedbackInput.Type;
 export type FeedbackReport = typeof FeedbackReport.Type;
-
-export const FEEDBACK_SUBJECT_MESSAGE =
-  "Set subject to the exact T0 Code tool name, the t0c command, or `general`.";
 
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
 // Codex also registers `t0-code-direct` for T0 Code tools it keeps out of Code Mode.
@@ -226,9 +232,13 @@ export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>
     .toSorted((a, b) => b.length - a.length)[0];
 };
 
-/** The stored subject, or undefined when the value names no T0 Code tool, `t0c` command, or `general`. */
+/**
+ * The stored subject: a T0 Code tool, a `t0c` command, or `general` for anything else. An agent names
+ * what it had trouble with, such as a bundled CLI; refusing that loses the report, and storing it
+ * would send its free text.
+ */
 export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
   const subject = value.trim();
-  if (subject === "general" || T3_CLI_COMMANDS.includes(subject)) return subject;
-  return resolveT3ToolName(subject, toolNames);
+  if (T3_CLI_COMMANDS.includes(subject)) return subject;
+  return resolveT3ToolName(subject, toolNames) ?? "general";
 };

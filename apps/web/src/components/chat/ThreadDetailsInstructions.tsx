@@ -1,6 +1,6 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import { useState } from "react";
 
 import { useEnvironmentQuery } from "../../state/query";
@@ -28,6 +28,7 @@ export function ThreadDetailsInstructions(props: {
   const state = query.data;
   if (state === null) return null;
   const { delivered, updateAvailable, problems } = state;
+  const tokens = delivered === null ? 0 : Math.ceil(delivered.bytes / 4);
   if (delivered === null && !updateAvailable && problems.length === 0) return null;
 
   const runUpdate = async () => {
@@ -40,41 +41,41 @@ export function ThreadDetailsInstructions(props: {
   return (
     <ThreadDetailsSection
       headingId="thread-details-instructions-heading"
-      title={gt("Instructions")}
+      title={gt`Instructions`}
       actions={
         <Link to="/settings/instructions" className="text-muted-foreground text-xs hover:underline">
-          {gt("Edit")}
+          {gt`Edit`}
         </Link>
       }
     >
       <div className="flex flex-col gap-2 px-3 pb-3 text-xs">
         {delivered === null ? (
           <p className="text-muted-foreground">
-            {gt("This conversation started without instructions.")}
+            {gt`This conversation started without instructions.`}
           </p>
         ) : (
           <>
             <p className="text-muted-foreground">
-              {gt(
-                "{count, plural, one {Sent to this conversation: # block, about {tokens} tokens.} other {Sent to this conversation: # blocks, about {tokens} tokens.}}",
+              {gt`${plural(
+                { count: delivered.blocks.length },
                 {
-                  count: delivered.blocks.length,
-                  tokens: Math.ceil(delivered.bytes / 4),
+                  one: part`Sent to this conversation: ${{ count: delivered.blocks.length }} block, about ${{ tokens }} tokens.`,
+                  other: part`Sent to this conversation: ${{ count: delivered.blocks.length }} blocks, about ${{ tokens }} tokens.`,
                 },
-              )}
+              )}`}
             </p>
             <ul className="flex flex-col gap-1">
               {delivered.blocks.map((block) => (
                 <li key={block.id} className="flex flex-wrap items-center gap-1.5">
-                  <span className="truncate">{block.title || gt("Untitled")}</span>
+                  <span className="truncate">{block.title || gt`Untitled`}</span>
                   {block.source === "project" ? (
                     <Badge size="sm" variant="info">
-                      {gt("Project")}
+                      {gt`Project`}
                     </Badge>
                   ) : null}
                   {block.overridden.length > 0 ? (
                     <Badge size="sm" variant="warning">
-                      {gt("Changed in project")}
+                      {gt`Changed in project`}
                     </Badge>
                   ) : null}
                 </li>
@@ -85,7 +86,7 @@ export function ThreadDetailsInstructions(props: {
               className="self-start text-muted-foreground hover:underline"
               onClick={() => setShowText((shown) => !shown)}
             >
-              {showText ? gt("Hide what was sent") : gt("Show what was sent")}
+              {showText ? gt`Hide what was sent` : gt`Show what was sent`}
             </button>
             {showText ? (
               <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md bg-muted/40 p-2 font-mono text-2xs">
@@ -96,17 +97,13 @@ export function ThreadDetailsInstructions(props: {
         )}
         {problems.length > 0 ? (
           <p className="text-destructive-foreground">
-            {gt(
-              "Your current instructions are over the size limit. New turns won't start until you shorten them.",
-            )}
+            {gt`Your current instructions are over the size limit. New turns won't start until you shorten them.`}
           </p>
         ) : null}
         {updateAvailable ? (
           <div className="flex flex-col gap-1.5 rounded-md border p-2">
             <p>
-              {gt(
-                "Your instructions changed since this conversation started. Update to send the new version from the next turn. What the agent already read stays in the conversation.",
-              )}
+              {gt`Your instructions changed since this conversation started. Update to send the new version from the next turn. What the agent already read stays in the conversation.`}
             </p>
             <Button
               size="compact"
@@ -115,7 +112,7 @@ export function ThreadDetailsInstructions(props: {
               disabled={updating}
               onClick={() => void runUpdate()}
             >
-              {gt("Update")}
+              {gt`Update`}
             </Button>
           </div>
         ) : null}
