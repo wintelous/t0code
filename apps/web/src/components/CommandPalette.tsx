@@ -250,6 +250,7 @@ import {
 import {
   CommandPaletteSubmitButton,
   NewProjectPublishHostPicker,
+  AddFolderProjectSummary,
   NewProjectSummary,
   RemoteRepositorySummary,
   remoteProjectSourceIcon,
@@ -580,6 +581,12 @@ function OpenCommandPaletteDialog(props: {
   const [newProjectPublishKind, setNewProjectPublishKind] =
     useState<SourceControlProviderKind | null>(null);
   const [isCreatingNewProject, setIsCreatingNewProject] = useState(false);
+  const [addProjectNameFlow, setAddProjectNameFlow] = useState<{
+    readonly environmentId: EnvironmentId;
+    readonly workspaceRoot: string;
+  } | null>(null);
+  const [isAddingNamedProject, setIsAddingNamedProject] = useState(false);
+  const addProjectSubmittingRef = useRef(false);
   // State lags a render behind, so a repeated Enter could start a second create.
   const newProjectSubmittingRef = useRef(false);
   const createNewProject = useNewProject();
@@ -712,7 +719,10 @@ function OpenCommandPaletteDialog(props: {
         )
       : "";
   const canBrowsePaths =
-    browseEnvironmentId !== null && !isRemoteProjectRepositoryStep && newProjectFlow === null;
+    browseEnvironmentId !== null &&
+    !isRemoteProjectRepositoryStep &&
+    newProjectFlow === null &&
+    addProjectNameFlow === null;
   const browsePath = getFilesystemBrowsePath(query, browseEnvironmentPlatform, canBrowsePaths);
   const isBrowsing = browsePath.isBrowsing;
   const browseDirectoryPath = browsePath.directoryPath;
@@ -998,6 +1008,7 @@ function OpenCommandPaletteDialog(props: {
     browseNavigation.invalidate();
     setAddProjectCloneFlow(null);
     setNewProjectFlow(null);
+    setAddProjectNameFlow(null);
     if (viewStack.length <= 1) {
       setAddProjectEnvironmentId(null);
     } else if (newProjectFlow?.sourcesEnvironmentId) {
@@ -1026,7 +1037,8 @@ function OpenCommandPaletteDialog(props: {
       };
     }
     setQuery(resolvedQuery);
-    if (nextQuery === "" && currentView?.initialQuery) {
+    // Clearing a path goes back; clearing the name of a folder being added is just retyping.
+    if (nextQuery === "" && currentView?.initialQuery && addProjectNameFlow === null) {
       popView();
     }
   }
@@ -1401,6 +1413,66 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
+  if (newProjectEnvironmentOptions.length > 0) {
+    actionItems.push({
+      kind: "action",
+      value: "action:new-project",
+      searchTerms: ["new project", "create project", "empty", "repository", "repo", "git init"],
+      title: gt("New project"),
+      icon: <FolderGit2Icon className={ITEM_ICON_CLASS} />,
+      keepOpen: true,
+      run: async () => {
+        openNewProjectFlow();
+      },
+    });
+  }
+
+  const addProjectAction: CommandPaletteActionItem = {
+    kind: "action",
+    value: "action:add-project",
+    searchTerms: [
+      "add project",
+      "folder",
+      "directory",
+      "browse",
+      "clone",
+      "remote",
+      "repository",
+      "repo",
+      "git",
+      ...sourceControlClients.definitions.flatMap((definition) =>
+        definition.pickerLabel
+          .toLowerCase()
+          .split(/[^a-z0-9]+/u)
+          .filter(Boolean),
+      ),
+      "url",
+      "environment",
+    ],
+    title: gt("Add project"),
+    icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
+    keepOpen: true,
+    run: async () => {
+      openAddProjectFlow();
+    },
+  };
+  actionItems.push(addProjectAction);
+
+  if (wslAddProjectEnvironmentOption) {
+    actionItems.push({
+      kind: "action",
+      value: "action:add-project:wsl-folder",
+      searchTerms: ["add project", "open", "wsl", "linux", "folder", "directory"],
+      title: gt("Open WSL folder"),
+      description: wslAddProjectEnvironmentOption.label,
+      icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
+      keepOpen: true,
+      run: async () => {
+        await startAddProjectBrowse(wslAddProjectEnvironmentOption.environmentId);
+      },
+    });
+  }
+
   if (triageEnvironmentId !== null && canTriage) {
     actionItems.push({
       kind: "action",
@@ -1618,66 +1690,6 @@ function OpenCommandPaletteDialog(props: {
       openChildSearch("content", { query, linkedThreadSearch });
     },
   });
-
-  if (newProjectEnvironmentOptions.length > 0) {
-    actionItems.push({
-      kind: "action",
-      value: "action:new-project",
-      searchTerms: ["new project", "create project", "empty", "repository", "repo", "git init"],
-      title: gt("New project"),
-      icon: <FolderGit2Icon className={ITEM_ICON_CLASS} />,
-      keepOpen: true,
-      run: async () => {
-        openNewProjectFlow();
-      },
-    });
-  }
-
-  const addProjectAction: CommandPaletteActionItem = {
-    kind: "action",
-    value: "action:add-project",
-    searchTerms: [
-      "add project",
-      "folder",
-      "directory",
-      "browse",
-      "clone",
-      "remote",
-      "repository",
-      "repo",
-      "git",
-      ...sourceControlClients.definitions.flatMap((definition) =>
-        definition.pickerLabel
-          .toLowerCase()
-          .split(/[^a-z0-9]+/u)
-          .filter(Boolean),
-      ),
-      "url",
-      "environment",
-    ],
-    title: gt("Add project"),
-    icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
-    keepOpen: true,
-    run: async () => {
-      openAddProjectFlow();
-    },
-  };
-  actionItems.push(addProjectAction);
-
-  if (wslAddProjectEnvironmentOption) {
-    actionItems.push({
-      kind: "action",
-      value: "action:add-project:wsl-folder",
-      searchTerms: ["add project", "open", "wsl", "linux", "folder", "directory"],
-      title: gt("Open WSL folder"),
-      description: wslAddProjectEnvironmentOption.label,
-      icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
-      keepOpen: true,
-      run: async () => {
-        await startAddProjectBrowse(wslAddProjectEnvironmentOption.environmentId);
-      },
-    });
-  }
 
   actionItems.push(changeThemeItem);
   actionItems.push(changeAppearanceItem);
@@ -2087,12 +2099,39 @@ function OpenCommandPaletteDialog(props: {
       );
       return;
     }
+    setAddProjectNameFlow({ environmentId: input.environmentId, workspaceRoot: cwd });
+    pushPaletteView({
+      addonIcon: <FolderPlusIcon className={ADDON_ICON_CLASS} />,
+      groups: [],
+      initialQuery: inferProjectTitleFromPath(cwd),
+    });
+  };
+
+  const submitAddProjectName = async (): Promise<void> => {
+    const flow = addProjectNameFlow;
+    const title = query.trim();
+    if (flow === null || title.length === 0 || addProjectSubmittingRef.current) return;
+    addProjectSubmittingRef.current = true;
+    setIsAddingNamedProject(true);
+    const added = await settlePromise(() =>
+      addFolderProject(flow.environmentId, flow.workspaceRoot, title),
+    );
+    addProjectSubmittingRef.current = false;
+    setIsAddingNamedProject(false);
+    if (added._tag === "Failure") throw squashAtomCommandFailure(added);
+  };
+
+  const addFolderProject = async (
+    environmentId: EnvironmentId,
+    cwd: string,
+    title: string,
+  ): Promise<void> => {
     const projectId = newProjectId();
     const createResult = await createProject({
-      environmentId: input.environmentId,
+      environmentId,
       input: {
         projectId,
-        title: inferProjectTitleFromPath(cwd),
+        title,
         workspaceRoot: cwd,
         createWorkspaceRootIfMissing: true,
         defaultModelSelection: null,
@@ -2113,7 +2152,7 @@ function OpenCommandPaletteDialog(props: {
     }
 
     const navigationResult = await settlePromise(() =>
-      handleNewThread(scopeProjectRef(input.environmentId, projectId)),
+      handleNewThread(scopeProjectRef(environmentId, projectId)),
     );
     if (navigationResult._tag === "Failure") {
       const error = squashAtomCommandFailure(navigationResult);
@@ -2590,7 +2629,7 @@ function OpenCommandPaletteDialog(props: {
       ...newProjectOptionGroups,
       ...(newProjectExistingGroup ? [newProjectExistingGroup] : []),
     ];
-  } else if (addProjectCloneFlow?.step === "repository") {
+  } else if (addProjectNameFlow !== null || addProjectCloneFlow?.step === "repository") {
     displayedGroups = [];
   } else if (addProjectCloneFlow?.step === "confirm") {
     displayedGroups = relativePathNeedsActiveProject ? [] : cloneDestinationBrowseGroups;
@@ -2599,10 +2638,13 @@ function OpenCommandPaletteDialog(props: {
   }
   const resultRows = buildCommandPaletteRows(displayedGroups);
   const autoHighlightsFirstRow =
-    !isBrowsing && !isRemoteProjectCloneFlow && newProjectFlow === null;
+    !isBrowsing &&
+    !isRemoteProjectCloneFlow &&
+    newProjectFlow === null &&
+    addProjectNameFlow === null;
 
   const inputPlaceholder =
-    newProjectFlow !== null
+    newProjectFlow !== null || addProjectNameFlow !== null
       ? gt("Project name")
       : (remoteProjectInputPlaceholder(addProjectCloneFlow, messages) ??
         getCommandPaletteInputPlaceholder(paletteMode, messages));
@@ -2753,6 +2795,17 @@ function OpenCommandPaletteDialog(props: {
           title: gt("Thread search is unavailable on this server."),
           description: gt("Update the server to enable it."),
         });
+      return;
+    }
+
+    if (
+      addProjectNameFlow !== null &&
+      event.key === "Enter" &&
+      !event.nativeEvent.isComposing &&
+      event.keyCode !== 229
+    ) {
+      event.preventDefault();
+      void submitAddProjectName();
       return;
     }
 
@@ -3032,6 +3085,18 @@ function OpenCommandPaletteDialog(props: {
           void submitNewProject();
         }}
       />
+    ) : addProjectNameFlow !== null ? (
+      <CommandPaletteSubmitButton
+        id={submitButtonId}
+        label={isAddingNamedProject ? gt("Adding") : gt("Add")}
+        shortcutLabel="Enter"
+        ariaLabel={gt("Add (Enter)")}
+        tooltip={gt("Add (Enter)")}
+        disabled={query.trim().length === 0 || isAddingNamedProject}
+        onSubmit={() => {
+          void submitAddProjectName();
+        }}
+      />
     ) : addProjectCloneFlow?.step === "repository" ? (
       <CommandPaletteSubmitButton
         id={submitButtonId}
@@ -3077,11 +3142,13 @@ function OpenCommandPaletteDialog(props: {
         : highlightedItemValue === newProjectPublishToggleValue
           ? gt("Toggle")
           : gt("Select")
-      : addProjectCloneFlow?.step === "repository"
-        ? (remoteProjectButtonLabel ?? gt("Continue"))
-        : !canSubmitBrowsePath || hasHighlightedBrowseItem
-          ? gt("Select")
-          : undefined;
+      : addProjectNameFlow !== null
+        ? gt("Add")
+        : addProjectCloneFlow?.step === "repository"
+          ? (remoteProjectButtonLabel ?? gt("Continue"))
+          : !canSubmitBrowsePath || hasHighlightedBrowseItem
+            ? gt("Select")
+            : undefined;
 
   const footerTrailing = canOpenProjectFromFileManager ? (
     <CommandFooterAction
@@ -3102,7 +3169,7 @@ function OpenCommandPaletteDialog(props: {
 
   return (
     <CommandPaletteContent
-      key={`${viewStack.length}-${browseGeneration}-${isBrowsing}-${newProjectFlow ? "new-project" : (addProjectCloneFlow?.step ?? "none")}`}
+      key={`${viewStack.length}-${browseGeneration}-${isBrowsing}-${newProjectFlow ? "new-project" : addProjectNameFlow ? "name-project" : (addProjectCloneFlow?.step ?? "none")}`}
       aria-label={gt("Command palette")}
       autoHighlight={autoHighlightsFirstRow ? "always" : false}
       footerActionLabel={footerActionLabel}
@@ -3111,7 +3178,9 @@ function OpenCommandPaletteDialog(props: {
       inputProps={{
         className: hasHighlightedNewProjectItem
           ? "*:data-[slot=autocomplete-input]:pe-38!"
-          : addProjectCloneFlow?.step === "repository" || newProjectFlow !== null
+          : addProjectCloneFlow?.step === "repository" ||
+              newProjectFlow !== null ||
+              addProjectNameFlow !== null
             ? "*:data-[slot=autocomplete-input]:pe-32!"
             : isBrowsing
               ? browseInputEndPaddingClass({
@@ -3168,6 +3237,12 @@ function OpenCommandPaletteDialog(props: {
           environmentLabel={newProjectEnvironmentLabel}
         />
       ) : null}
+      {addProjectNameFlow !== null ? (
+        <AddFolderProjectSummary
+          name={query.trim()}
+          workspaceRoot={addProjectNameFlow.workspaceRoot}
+        />
+      ) : null}
       {addProjectCloneFlow?.step === "confirm" ? (
         <RemoteRepositorySummary
           source={addProjectCloneFlow.source}
@@ -3200,21 +3275,23 @@ function OpenCommandPaletteDialog(props: {
                   ? gt("Enter a Git clone URL and press Enter to continue.")
                   : gt("Enter a repository path and press Enter to look it up."),
             }
-          : addProjectCloneFlow?.step === "confirm"
-            ? { emptyStateMessage: gt("Choose a destination path and press Enter to clone.") }
-            : relativePathNeedsActiveProject
-              ? { emptyStateMessage: gt("Relative paths require an active project.") }
-              : willCreateProjectPath
-                ? {
-                    emptyStateMessage: gt(
-                      "Press Enter to create this folder and add it as a project.",
-                    ),
-                  }
-                : isThreadSearchPending
-                  ? { emptyStateMessage: gt("Searching thread messages…") }
-                  : isThreadSearchFailed
-                    ? { emptyStateMessage: gt("Couldn't search thread messages.") }
-                    : {})}
+          : addProjectNameFlow !== null
+            ? { emptyStateMessage: gt("Name the project and press Enter to add it.") }
+            : addProjectCloneFlow?.step === "confirm"
+              ? { emptyStateMessage: gt("Choose a destination path and press Enter to clone.") }
+              : relativePathNeedsActiveProject
+                ? { emptyStateMessage: gt("Relative paths require an active project.") }
+                : willCreateProjectPath
+                  ? {
+                      emptyStateMessage: gt(
+                        "Press Enter to create this folder and add it as a project.",
+                      ),
+                    }
+                  : isThreadSearchPending
+                    ? { emptyStateMessage: gt("Searching thread messages…") }
+                    : isThreadSearchFailed
+                      ? { emptyStateMessage: gt("Couldn't search thread messages.") }
+                      : {})}
       />
     </CommandPaletteContent>
   );
