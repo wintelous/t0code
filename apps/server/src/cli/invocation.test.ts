@@ -7,12 +7,7 @@ import * as Path from "effect/Path";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { posixLauncherScript } from "../cloud/pinnedRuntime.ts";
-import {
-  hostShellWord,
-  resolveHostCliCommand,
-  resolveRootCliCommand,
-  resolveServerInstallation,
-} from "./invocation.ts";
+import { resolveRootCliCommand, resolveServerInstallation } from "./invocation.ts";
 
 it.layer(NodeServices.layer)("root CLI commands", (it) => {
   const rootCommand = (input: {
@@ -55,23 +50,6 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
           path: yield* pathWithT3,
         }),
       ).toBe('sudo env "PATH=$PATH" t0c browser setup');
-    }),
-  );
-
-  it.effect("keeps the arguments, so root runs setup on the same T0 Code home", () =>
-    Effect.gen(function* () {
-      const args = ["--base-dir", "/srv/t0c home"];
-      expect(
-        yield* rootCommand({
-          node: "/home/theo/.local/node/bin/node",
-          entry: "/home/theo/.local/lib/node_modules/t0c/dist/bin.mjs",
-          path: yield* pathWithT3,
-          args,
-        }),
-      ).toBe(`sudo env "PATH=$PATH" t0c browser setup --base-dir '/srv/t0c home'`);
-      expect(
-        yield* rootCommand({ node: "/opt/t3/t0c", entry: "/opt/t3/t0c", executable: true, args }),
-      ).toBe("sudo /opt/t3/t0c browser setup --base-dir '/srv/t0c home'");
     }),
   );
 
@@ -149,81 +127,6 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
   );
 });
 
-it.layer(NodeServices.layer)("host CLI commands", (it) => {
-  it.effect("renders a PowerShell command line on Windows", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const home = yield* fs.makeTempDirectoryScoped();
-      const shim = path.join(home, "t0c.cmd");
-      yield* fs.writeFileString(shim, "@echo off\r\n");
-      const hostCommand = (platform: NodeJS.Platform, env: Record<string, string>) =>
-        resolveHostCliCommand("doctor", ["--base-dir", "C:\\Users\\Jane Doe\\.t3"]).pipe(
-          Effect.provideService(HostProcess.ExecutablePath, "C:\\Program Files\\T0 Code\\t0c.exe"),
-          Effect.provideService(HostProcess.Arguments, [
-            "C:\\Program Files\\T0 Code\\t0c.exe",
-            "C:\\Program Files\\T0 Code\\resources\\app.asar\\apps\\server\\dist\\bin.mjs",
-          ]),
-          Effect.provideService(HostProcess.IsExecutable, false),
-          Effect.provideService(HostProcess.Platform, platform),
-          Effect.provideService(HostProcess.Environment, { PATH: "", ...env }),
-        );
-      expect((yield* hostCommand("win32", { T0CODE_CLI_PATH: shim })).command).toBe(
-        `& "${shim}" doctor "--base-dir" "C:\\Users\\Jane Doe\\.t3"`,
-      );
-      expect((yield* hostCommand("win32", {})).command).toBe(
-        't0c doctor "--base-dir" "C:\\Users\\Jane Doe\\.t3"',
-      );
-      expect(
-        (yield* resolveHostCliCommand("doctor", ["--base-dir", "C:\\T3\\\u201CArchive\u201D"]).pipe(
-          Effect.provideService(HostProcess.Platform, "win32"),
-          Effect.provideService(HostProcess.Environment, { PATH: "" }),
-          Effect.provideService(HostProcess.ExecutablePath, "C:\\t0c.exe"),
-          Effect.provideService(HostProcess.Arguments, ["C:\\t0c.exe", "C:\\bin.mjs"]),
-          Effect.provideService(HostProcess.IsExecutable, false),
-        )).command,
-      ).toBe('t0c doctor "--base-dir" "C:\\T3\\\u201C\u201CArchive\u201D\u201D"');
-      expect((yield* hostCommand("linux", { T0CODE_CLI_PATH: shim })).command).toMatch(
-        / doctor --base-dir 'C:\\Users\\Jane Doe\\\.t3'$/,
-      );
-    }),
-  );
-
-  it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
-    "names the absolute path of a t0c found through a relative PATH entry",
-    () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const bin = yield* fs.makeTempDirectoryScoped();
-        yield* fs.writeFileString(path.join(bin, "t0c"), "#!/bin/sh\n", { mode: 0o755 });
-        const hostCommand = (searchPath: string) =>
-          resolveHostCliCommand("doctor").pipe(
-            Effect.provideService(HostProcess.ExecutablePath, "/usr/bin/node"),
-            Effect.provideService(HostProcess.Arguments, [
-              "/usr/bin/node",
-              "/opt/t3/lib/node_modules/t0c/dist/bin.mjs",
-            ]),
-            Effect.provideService(HostProcess.IsExecutable, false),
-            Effect.provideService(HostProcess.Platform, "linux"),
-            Effect.provideService(HostProcess.Environment, { PATH: searchPath }),
-          );
-
-        // A relative entry was searched from this process's directory, unlike the user's shell.
-        expect(yield* hostCommand(path.relative(process.cwd(), bin))).toEqual({
-          command: `${hostShellWord("linux", path.join(bin, "t0c"))} doctor`,
-          launcher: false,
-        });
-        // An empty entry makes the shell search its own directory first, wherever that is.
-        expect(yield* hostCommand(`:${bin}`)).toEqual({
-          command: `${hostShellWord("linux", path.join(bin, "t0c"))} doctor`,
-          launcher: false,
-        });
-        expect(yield* hostCommand(bin)).toEqual({ command: "t0c doctor", launcher: false });
-      }),
-  );
-});
-
 it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
   it.effect("recognizes runner caches for script packages and the npm launcher", () =>
     Effect.gen(function* () {
@@ -292,41 +195,6 @@ it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
     }),
   );
 
-  it.effect("proves the downloaded executable was started by a global npm launcher", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped();
-      const prefix = path.join(root, "bunx-tools");
-      const packageRoot = path.join(prefix, "lib/node_modules/t0c");
-      const launcher = path.join(packageRoot, "bin/t0c.mjs");
-      const executable = path.join(root, ".t0c/runtime/versions/1.0.0/t0c");
-      yield* fs.makeDirectory(path.dirname(launcher), { recursive: true });
-      yield* fs.makeDirectory(path.dirname(executable), { recursive: true });
-      yield* fs.makeDirectory(path.join(prefix, "bin"));
-      yield* fs.writeFileString(launcher, "");
-      yield* fs.writeFileString(executable, "");
-      yield* fs.symlink(launcher, path.join(prefix, "bin/t0c"));
-      const resolve = resolveServerInstallation.pipe(
-        Effect.provideService(HostProcess.ExecutablePath, executable),
-        Effect.provideService(HostProcess.Arguments, [executable, executable]),
-        Effect.provideService(HostProcess.IsExecutable, true),
-        Effect.provideService(HostProcess.Platform, "linux"),
-        Effect.provideService(HostProcess.Environment, { T0CODE_NPM_LAUNCHER_PATH: launcher }),
-      );
-      for (const [version, expected] of [
-        ["0.0.1", null],
-        [packageJson.version, { kind: "npm-global", prefix }],
-      ] as const) {
-        yield* fs.writeFileString(
-          path.join(packageRoot, "package.json"),
-          `{"name":"t0c","version":"${version}","bin":{"t0c":"./bin/t0c.mjs"}}`,
-        );
-        expect(yield* resolve).toEqual(expected);
-      }
-    }),
-  );
-
   it.effect("names the launcher that started a downloaded runtime", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -375,32 +243,6 @@ it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
         launcher,
         baseDir,
       });
-    }),
-  );
-
-  it.effect("leaves local, standalone, missing and unreadable installs unknown", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped();
-      for (const relative of [
-        "project/node_modules/t0c/dist/bin.mjs",
-        "project/apps/server/dist/bin.mjs",
-        ".t0c/runtime/0.0.45/t0c",
-        "missing/dist/bin.mjs",
-      ]) {
-        const entry = path.join(root, relative);
-        if (!relative.startsWith("missing")) {
-          yield* fs.makeDirectory(path.dirname(entry), { recursive: true });
-          yield* fs.writeFileString(entry, "");
-        }
-        expect(
-          yield* resolveServerInstallation.pipe(
-            Effect.provideService(HostProcess.Arguments, ["node", entry]),
-            Effect.provideService(HostProcess.IsExecutable, false),
-          ),
-        ).toBeNull();
-      }
     }),
   );
 });

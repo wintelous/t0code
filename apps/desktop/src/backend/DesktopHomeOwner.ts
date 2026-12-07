@@ -108,30 +108,18 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
       if (owner.serviceManaged) {
         return owner.serverVersion
           ? m(
-              msg(
-                "The T0 Code background service is using this T0 Code home (PID {pid}, port {port}, version {version}). Stop it with `t0c service uninstall`, passing `--base-dir` with this T0 Code home, and reopen T0 Code. You can also set a separate T0CODE_HOME and pair with the running server.",
-              ),
-              variables,
+              msg`The T0 Code background service is using this T0 Code home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`t0c service uninstall\`, passing \`--base-dir\` with this T0 Code home, and reopen T0 Code. You can also set a separate T0CODE_HOME and pair with the running server.`,
             )
           : m(
-              msg(
-                "The T0 Code background service is using this T0 Code home (PID {pid}, port {port}). Stop it with `t0c service uninstall`, passing `--base-dir` with this T0 Code home, and reopen T0 Code. You can also set a separate T0CODE_HOME and pair with the running server.",
-              ),
-              variables,
+              msg`The T0 Code background service is using this T0 Code home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`t0c service uninstall\`, passing \`--base-dir\` with this T0 Code home, and reopen T0 Code. You can also set a separate T0CODE_HOME and pair with the running server.`,
             );
       }
       return owner.serverVersion
         ? m(
-            msg(
-              "Another T0 Code server (for example `t0c serve`, or one started over SSH) is using this T0 Code home (PID {pid}, port {port}, version {version}). If a T0 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen T0 Code. You can also set a separate T0CODE_HOME and pair with the running server.",
-            ),
-            variables,
+            msg`Another T0 Code server (for example \`t0c serve\`, or one started over SSH) is using this T0 Code home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a T0 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen T0 Code. You can also set a separate T0CODE_HOME and pair with the running server.`,
           )
         : m(
-            msg(
-              "Another T0 Code server (for example `t0c serve`, or one started over SSH) is using this T0 Code home (PID {pid}, port {port}). If a T0 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen T0 Code. You can also set a separate T0CODE_HOME and pair with the running server.",
-            ),
-            variables,
+            msg`Another T0 Code server (for example \`t0c serve\`, or one started over SSH) is using this T0 Code home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a T0 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen T0 Code. You can also set a separate T0CODE_HOME and pair with the running server.`,
           );
     },
   });

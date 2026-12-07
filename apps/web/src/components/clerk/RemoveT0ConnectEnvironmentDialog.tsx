@@ -51,7 +51,7 @@ export function RemoveT0ConnectEnvironmentDialog({
       <T>T0 Connect settings</T>
     </InlineButton>
   ) : (
-    gt("T0 Connect settings")
+    gt`T0 Connect settings`
   );
 
   return (
@@ -79,7 +79,7 @@ export function RemoveT0ConnectEnvironmentDialog({
                   <Var>{accountPageLink}</Var> to free it.
                 </T>
               ) : shown.registration === "unregistered" ? (
-                gt("It's no longer on your T0 Connect account.")
+                gt`It's no longer on your T0 Connect account.`
               ) : (
                 <T>
                   This doesn't change your T0 Connect account. To deregister it there, use{" "}
