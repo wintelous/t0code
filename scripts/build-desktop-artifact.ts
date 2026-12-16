@@ -2829,7 +2829,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   arch?: typeof BuildArch.Type,
 ) {
   const buildConfig: Record<string, unknown> = {
-    afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
+    // t0: also gives the macOS executables their own build UUIDs.
+    afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/t0-after-pack.cjs"),
     appId: DESKTOP_APP_ID,
     productName: resolveDesktopProductName(version),
     artifactName: "T0-Code-${version}-${arch}.${ext}",
