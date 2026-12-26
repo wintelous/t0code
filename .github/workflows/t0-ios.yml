@@ -104,7 +104,7 @@ jobs:
         run: |
           xcodebuild build -workspace T0Code.xcworkspace -scheme T0Code -configuration Release \
             -destination generic/platform=iOS -derivedDataPath "$RUNNER_TEMP/build" \
-            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild.log" 2>&1 ||
+            -IDEBuildingContinueBuildingAfterErrors=YES CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild.log" 2>&1 ||
             { grep -E "error:|warning: .*Script" "$RUNNER_TEMP/xcodebuild.log" | head -50; tail -100 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
 
       - name: Set up signing
