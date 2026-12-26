@@ -15,8 +15,8 @@ import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
 const FAILURE_TITLES = {
-  install: msg("Could not install t3"),
-  uninstall: msg("Could not remove t3"),
+  install: msg("Could not install t0c"),
+  uninstall: msg("Could not remove t0c"),
   addToPath: msg("Could not add t0c to PATH"),
 } as const;
 
