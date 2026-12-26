@@ -2961,8 +2961,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   officeUnpack: readonly string[] = [],
 ) {
   const buildConfig: Record<string, unknown> = {
-    // t0: also gives the macOS executables their own build UUIDs.
-    afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/t0-after-pack.cjs"),
+    afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
     appId: DESKTOP_APP_ID,
     productName: resolveDesktopProductName(version),
     artifactName: "T0-Code-${version}-${arch}.${ext}",

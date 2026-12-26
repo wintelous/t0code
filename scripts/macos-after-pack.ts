@@ -7,11 +7,18 @@ import * as Schema from "effect/Schema";
 
 interface AfterPackContext {
   readonly appOutDir: string;
-  readonly packager: { readonly appInfo: { readonly productFilename: string } };
+  readonly packager: {
+    readonly appInfo: { readonly id: string; readonly productFilename: string };
+  };
 }
 
 const prepareServerCompileCache: (context: AfterPackContext) => Promise<void> =
   NodeModule.createRequire(import.meta.url)("./prepare-server-compile-cache.cjs");
+
+// t0: see the script for why the executables need their own build UUIDs.
+const giveExecutablesUniqueUuids: (context: AfterPackContext) => void = NodeModule.createRequire(
+  import.meta.url,
+)("./t0-mac-uuids.cjs");
 
 // A fixed mtime keeps an unchanged loose asset's ZIP entry byte-identical across builds,
 // so the Mac updater can reuse it instead of downloading it again.
@@ -24,6 +31,14 @@ class UnpackedAssetsSymlinkError extends Schema.TaggedError<UnpackedAssetsSymlin
 ) {
   override get message() {
     return `Unexpected symlink in unpacked client assets: ${this.path}`;
+  }
+}
+
+class ExecutableUuidError extends Schema.TaggedError<ExecutableUuidError>()("ExecutableUuidError", {
+  cause: Schema.Defect(),
+}) {
+  override get message() {
+    return "Giving the macOS executables their own build UUIDs failed";
   }
 }
 
@@ -69,6 +84,11 @@ const afterPackEffect = Effect.fn("macosAfterPack")(function* (context: AfterPac
   yield* Effect.tryPromise({
     try: () => prepareServerCompileCache(context),
     catch: (cause) => new ServerCompileCacheError({ cause }),
+  });
+  // t0: last, because the compile cache runs the executable while its signature still holds.
+  yield* Effect.try({
+    try: () => giveExecutablesUniqueUuids(context),
+    catch: (cause) => new ExecutableUuidError({ cause }),
   });
 });
 

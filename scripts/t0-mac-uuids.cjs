@@ -5,7 +5,6 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const prepareServerCompileCache = require("./prepare-server-compile-cache.cjs");
 
 const MH_MAGIC_64 = 0xfeedfacf;
 const FAT_MAGIC = 0xcafebabe;
@@ -66,10 +65,7 @@ function giveUniqueUuid(file, name) {
     console.log(`[t0-uuid] ${name}: ${change.original} -> ${formatUuid(change.unique)}`);
 }
 
-module.exports = async (context) => {
-  // The compile cache runs the packaged executable, so it goes first, while the signature holds.
-  await prepareServerCompileCache(context);
-  if (context.electronPlatformName !== "darwin") return;
+module.exports = (context) => {
   const appId = context.packager.appInfo.id;
   const app = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`);
   const frameworks = path.join(app, "Contents", "Frameworks");
