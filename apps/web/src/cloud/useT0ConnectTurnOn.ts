@@ -1,15 +1,12 @@
-import {
-  AuthRelayReadScope,
-  AuthRelayWriteScope,
-  type EnvironmentId,
-  managedCapabilityDenial,
-} from "@t3tools/contracts";
+import { AuthRelayReadScope, AuthRelayWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
 
 import { useManagedPolicy } from "../state/managedPolicy";
 import { useEnvironmentCanConfigureRelay, useEnvironmentScope } from "../state/session";
 import { useCloudLinkState } from "./cloudLinkState";
 import { hasCloudPublicConfig } from "./publicConfig";
-import { resolveT0ConnectTurnOn } from "./t0ConnectState";
+import { resolveT0ConnectTurnOn } from "@t3tools/client-runtime/t0-connect-state";
 
 /** Whether this client can turn on T0 Connect for `environmentId`, and if not, why. */
 export function useT0ConnectTurnOn(environmentId: EnvironmentId | null) {

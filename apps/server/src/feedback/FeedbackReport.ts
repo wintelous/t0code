@@ -1,4 +1,4 @@
-import { AgentFeedbackKind, AgentFeedbackTrace } from "@t3tools/contracts";
+import { AgentFeedbackKind, AgentFeedbackTrace } from "@t3tools/contracts/agentFeedback";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -50,10 +50,16 @@ export const FeedbackReport = Schema.Struct({
   trace: Schema.NullOr(FeedbackTrace),
 });
 
-/** What `t0c_feedback` answers: the report, with only the size of what its trace attached. */
+export const automaticFeedbackNote = (sent: boolean) =>
+  sent
+    ? "Queued metadata for delivery, including kind and subject. The report text (expected, actual, workaround), threadId, id and createdAt stayed local. No conversation was sent."
+    : "Saved locally. Nothing was sent.";
+
+/** The local report and delivery status for automatic feedback. */
 export const FeedbackSubmitResult = Schema.Struct({
   ...reportFields,
   ...storedFields,
+  note: Schema.optionalKey(Schema.String),
   trace: Schema.NullOr(FeedbackTrace.mapFields(Struct.omit(["entries"]))),
 });
 
@@ -68,7 +74,7 @@ export const FeedbackAwaitingApproval = Schema.Struct({
 export type FeedbackAwaitingApproval = typeof FeedbackAwaitingApproval.Type;
 
 export const FEEDBACK_OFF_MESSAGE =
-  "Agent feedback is off. Turn it on in T0 Code under Settings > Labs, then try again.";
+  "Agent feedback is off. Turn it on in T0 Code under Settings > Maintenance, then try again.";
 
 export class FeedbackOffError extends Schema.TaggedError<FeedbackOffError>()(
   "FeedbackOffError",
@@ -154,7 +160,10 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t0c environment link",
   "t0c environment list",
   "t0c environment unlink",
+  "t0c mcp",
+  "t0c mcp url",
   "t0c browser",
+  "t0c browser open",
   "t0c browser setup",
   "t0c project",
   "t0c project add",
@@ -165,6 +174,13 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t0c thread start",
   "t0c thread send",
   "t0c thread show",
+  "t0c thread configure",
+  "t0c thread settle",
+  "t0c thread unsettle",
+  "t0c usage",
+  "t0c usage limits",
+  "t0c usage tokens",
+  "t0c usage cost",
   "t0c feedback",
   "t0c feedback list",
   "t0c workflow",
@@ -204,6 +220,7 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t0c policy check",
   "t0c policy templates",
   "t0c policy settings",
+  "t0c policy sign",
   "t0c triage",
   "t0c connect",
   "t0c connect link",
@@ -222,7 +239,7 @@ export type FeedbackReport = typeof FeedbackReport.Type;
 
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
 // Codex also registers `t0-code-direct` for T0 Code tools it keeps out of Code Mode.
-const T3_PREFIX = /^(?:mcp__t0[-_]?code(?:[-_]direct)?__|t0[-_]?code(?:[-_]direct)?[.:/])/iu;
+const T3_PREFIX = /^(?:mcp[-_]{1,2})?t0[-_]?code(?:[-_]direct)?(?:_{1,2}|[.:/])/iu;
 
 /** The bare name of a registered T0 Code tool however a provider prefixed it, else undefined. */
 export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>) => {
