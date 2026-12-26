@@ -5,6 +5,7 @@ import * as StoreReview from "expo-store-review";
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { storeListed } from "./storeUpdate";
 
 export const reviewPrompt = createReviewPrompt({
   load: () => {
@@ -17,6 +18,6 @@ export const reviewPrompt = createReviewPrompt({
     void runAtomCommand(appAtomRegistry, saveMobilePreferences, { reviewPrompt: history });
   },
   requestReview: async () => {
-    if (await StoreReview.isAvailableAsync()) await StoreReview.requestReview();
+    if (storeListed && (await StoreReview.isAvailableAsync())) await StoreReview.requestReview();
   },
 });

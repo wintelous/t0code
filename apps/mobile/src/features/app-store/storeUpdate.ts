@@ -13,13 +13,16 @@ import { whenLaunchSettled } from "../../lib/launchSettled";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { appAtomRegistry } from "../../state/atom-registry";
 
-export const storePlatform = Platform.OS === "ios" ? "ios" : "android";
+const storePlatform = Platform.OS === "ios" ? "ios" : "android";
 
 /** The newer store release this device can install, or null. */
 export const storeUpdateAtom = Atom.make<string | null>(null).pipe(
   Atom.keepAlive,
   Atom.withLabel("mobile:store-update"),
 );
+
+/** t0: this fork is in no store, so it never looks for a store release or asks for a rating. */
+export const storeListed = false as boolean;
 
 async function readStoreUpdate(): Promise<string | null> {
   if (Platform.OS === "android") {
@@ -40,6 +43,7 @@ async function readStoreUpdate(): Promise<string | null> {
 }
 
 export function installStoreUpdateChecks(): () => void {
+  if (!storeListed) return () => undefined;
   const check = createHourlyCheck(async () => {
     appAtomRegistry.set(storeUpdateAtom, await readStoreUpdate());
   });

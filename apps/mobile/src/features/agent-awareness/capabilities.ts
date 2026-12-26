@@ -1,9 +1,7 @@
-import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { supportsAndroidAgentNotifications } from "./androidNotifications";
 
 export function supportsAgentAwarenessPush() {
-  return Platform.OS === "android"
-    ? supportsAndroidAgentNotifications()
-    : Platform.OS === "ios" && Constants.expoConfig?.extra?.iosPersonalTeamBuild !== true;
+  // t0: iOS builds have no push entitlement; pushes came through T0 Connect, which is removed.
+  return Platform.OS === "android" && supportsAndroidAgentNotifications();
 }

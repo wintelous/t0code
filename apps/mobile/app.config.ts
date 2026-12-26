@@ -76,7 +76,6 @@ const VARIANT_CONFIG = {
     scheme: "t0code-dev",
     iosBundleIdentifier: "com.t3tools.t0code.dev",
     androidPackage: "com.t3tools.t0code.dev",
-    relyingParty: "clerk.t3.codes",
     assets: DEVELOPMENT_ASSETS,
   },
   preview: {
@@ -84,15 +83,14 @@ const VARIANT_CONFIG = {
     scheme: "t0code-preview",
     iosBundleIdentifier: "com.t3tools.t0code.preview",
     androidPackage: "com.t3tools.t0code.preview",
-    relyingParty: "clerk.t3.codes",
     assets: PREVIEW_ASSETS,
   },
   production: {
     appName: "T0 Code",
     scheme: "t0code",
-    iosBundleIdentifier: "com.t3tools.t0code",
+    // t0: the fork's own ID, registered with the Apple team that signs t0-ios.yml builds.
+    iosBundleIdentifier: "com.wintelous.t0code",
     androidPackage: "com.t3tools.t0code",
-    relyingParty: "clerk.t3.codes",
     assets: RELEASE_ASSETS,
   },
 } as const;
@@ -133,7 +131,8 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
   {
     bundleIdentifier: `${iosBundleIdentifier}.widgets`,
     groupIdentifier: `group.${iosBundleIdentifier}`,
-    enablePushNotifications: true,
+    // t0: push needed T0 Connect, which is removed.
+    enablePushNotifications: false,
     // Frequent updates need the iOS entitlement to avoid early throttling.
     frequentUpdates: true,
     enableAndroid: true,
@@ -249,10 +248,10 @@ const config: ExpoConfig = {
   icon: variant.assets.appIcon,
   userInterfaceStyle: "automatic",
   updates: {
-    // t0: off unless asked for. The URL below is upstream's EAS project, which would replace this
-    // build's JavaScript with upstream's (TELEMETRY-REGISTER.md T0-TEL-05).
+    // t0: off unless asked for, and only from your own update server. Upstream's EAS project would
+    // replace this build's JavaScript with upstream's (TELEMETRY-REGISTER.md T0-TEL-05).
     enabled: repoEnv.T0CODE_MOBILE_UPDATES_ENABLED === "1",
-    url: "https://u.expo.dev/d763fcb8-d37c-41ea-a773-b54a0ab4a454",
+    ...(repoEnv.T0CODE_MOBILE_UPDATES_URL ? { url: repoEnv.T0CODE_MOBILE_UPDATES_URL } : {}),
     checkAutomatically: "ON_LOAD",
     fallbackToCacheTimeout: 0,
   },
@@ -261,13 +260,9 @@ const config: ExpoConfig = {
     supportsTablet: true,
     requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
-    // Avoid Personal Team fallback: it cannot sign App Groups, Apple sign-in or push entitlements.
-    appleTeamId: "ARK85ZXQ4Z",
-    associatedDomains: [
-      `applinks:${variant.relyingParty}`,
-      `webcredentials:${variant.relyingParty}`,
-      `applinks:${HOSTED_APP_HOST}`,
-    ],
+    // t0: the signing team comes from the environment. No associated domains: they only work for
+    // app IDs that upstream's t3.codes sites list.
+    ...(repoEnv.T0CODE_APPLE_TEAM_ID ? { appleTeamId: repoEnv.T0CODE_APPLE_TEAM_ID } : {}),
     entitlements: {
       "keychain-access-groups": [`$(AppIdentifierPrefix)${iosBundleIdentifier}`],
     },
@@ -333,6 +328,8 @@ const config: ExpoConfig = {
     favicon: variant.assets.appIcon,
   },
   plugins: [
+    // t0: mods run in reverse order, so this one is first to run after expo-notifications.
+    "./plugins/withoutUnusedIosCapabilities.cjs",
     "expo-asset",
     [
       "expo-font",
@@ -390,8 +387,8 @@ const config: ExpoConfig = {
         mode: APP_VARIANT === "development" ? "development" : "production",
       },
     ],
-    // Gate Clerk here: withoutIosPersonalTeamCapabilities runs too early to strip its entitlement.
-    ["@clerk/expo", { theme: "./clerk-theme.json", appleSignIn: !isIosPersonalTeamBuild }],
+    // t0: no Sign in with Apple entitlement; sign-in belonged to T0 Connect, which is removed.
+    ["@clerk/expo", { theme: "./clerk-theme.json", appleSignIn: false }],
     "expo-web-browser",
     [
       "expo-quick-actions",
@@ -514,11 +511,9 @@ const config: ExpoConfig = {
       tracesToken: repoEnv.EXPO_PUBLIC_OTLP_TRACES_TOKEN ?? null,
     },
     eas: {
-      projectId: "d763fcb8-d37c-41ea-a773-b54a0ab4a454",
       observe: { endpointUrl: observeEndpointUrl },
     },
   },
-  owner: "pingdotgg",
   experiments: {
     // Metro only runs babel-plugin-react-compiler when this is set; see src/reactCompilerCoverage.test.ts.
     reactCompiler: true,
