@@ -4,11 +4,11 @@ name: T0 Release
 # service: no relay, Clerk, npm, Discord, website deploys or tracing. Each platform is packaged by
 # upstream's release-desktop.yml; this workflow builds the shared JS bundle once and publishes one
 # GitHub release with every installer, the update feed and the `t0c` server archives that remote
-# (SSH) hosts download. Upstream's own release.yml only runs in wintelous/t0code.
+# (SSH) hosts download. Upstream's own release.yml only runs in upstream's repository.
 #
-# Start it by pushing a tag (git tag v0.1.11 && git push origin v0.1.11), or from the Actions tab
-# with a version, which tags the selected branch. Builds are unsigned unless the signing secrets
-# that release-desktop.yml reads are set.
+# Start it from the Actions tab with a version, which tags the selected branch. Do not push a
+# local v* tag: after `git fetch upstream` those are upstream's tags, on upstream's code. Builds
+# are unsigned unless the signing secrets that release-desktop.yml reads are set.
 
 on:
   push:
@@ -104,6 +104,10 @@ jobs:
 
       - name: Build JS bundle
         run: vp run build:desktop:bundle
+
+      # upload-artifact skips hidden files, and the CLI archive's smoke test needs this one.
+      - name: Stage web asset manifest
+        run: cp apps/server/dist/client/.vite/manifest.json apps/server/dist/client/vite-manifest.release.json
 
       # Two paths under apps/ so the artifact root is apps/; consumers download into `apps`.
       - name: Upload JS bundle
@@ -298,11 +302,12 @@ jobs:
           fi
           ls -la
 
+      # t0:keep-start
       - name: Write release notes header
         shell: bash
         run: |
           cat > release-notes.md <<'EOF'
-          T0 Code is an unofficial, telemetry-free fork of [T0 Code](https://github.com/wintelous/t0code).
+          T0 Code is an unofficial, telemetry-free fork of [T3 Code](https://github.com/pingdotgg/t3code).
 
           | Platform | Download |
           | --- | --- |
@@ -316,9 +321,10 @@ jobs:
           | Server for remote hosts | `t0c-*` archives (installed automatically over SSH) |
 
           These builds are not code-signed. On macOS, if the first launch is blocked, allow it in
-          System Settings › Privacy & Security, or run `xattr -dr com.apple.quarantine "/Applications/T0 Code.app"`.
+          System Settings › Privacy & Security, or run `xattr -dr com.apple.quarantine "/Applications/T0 Code (Beta).app"`.
           On Windows, SmartScreen may ask you to confirm with "More info" › "Run anyway".
           EOF
+      # t0:keep-end
 
       - name: Publish release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
