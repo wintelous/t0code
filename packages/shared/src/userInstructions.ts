@@ -1,8 +1,8 @@
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import {
-  type ProjectId,
-  type ProviderDriverKind,
   type ResolvedUserInstructions,
-  type ServerSettings,
   USER_INSTRUCTION_BLOCKS_MAX,
   USER_INSTRUCTION_ENTRY_MAX_BYTES,
   type UserInstructionBlock,
@@ -11,7 +11,7 @@ import {
   type UserInstructionSource,
   USER_INSTRUCTIONS_TOTAL_MAX_BYTES,
   type UserInstructionsProblem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/userInstructions";
 
 /** t0: one block as it applies in a scope, after project overrides. */
 export interface EffectiveUserInstructionBlock {

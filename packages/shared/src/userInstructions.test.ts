@@ -1,11 +1,10 @@
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
 import {
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderDriverKind,
-  type ServerSettings,
   USER_INSTRUCTION_ENTRY_MAX_BYTES,
   type UserInstructionBlock,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/userInstructions";
 import { describe, expect, it } from "vite-plus/test";
 
 import { applyServerSettingsPatch } from "./serverSettings.ts";

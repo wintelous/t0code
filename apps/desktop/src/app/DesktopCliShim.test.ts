@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Runs the rendered launcher in a real shell.
+// oxlint-disable effecttsgo/node-builtin-import -- Runs the rendered launcher in a real shell.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -174,7 +174,7 @@ describe("renderCliShim", () => {
     const executable = "C:\\Apps\\R&whoami&X 100%\\!CHANNEL!\\T0 Code.exe";
     const script = renderCliShim({
       target: { kind: "windows", executable, entry: "C:\\Apps\\server.asar\\bin.mjs" },
-      shimPath: "C:\\Users\\José\\.t3\\bin\\t0c.cmd",
+      shimPath: "C:\\Users\\José\\.t0c\\bin\\t0c.cmd",
       t3Home: "C:\\Users\\José\\.t3",
     });
     const lines = script.split("\r\n");
@@ -187,6 +187,6 @@ describe("renderCliShim", () => {
       (line) => line.includes("whoami") && !/"[^"]*whoami[^"]*"/.test(line),
     );
     expect(bare).toEqual([]);
-    expect(lines).toContain('set "T0CODE_CLI_PATH=C:\\Users\\José\\.t3\\bin\\t0c.cmd"');
+    expect(lines).toContain('set "T0CODE_CLI_PATH=C:\\Users\\José\\.t0c\\bin\\t0c.cmd"');
   });
 });

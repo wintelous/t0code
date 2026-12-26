@@ -1,11 +1,11 @@
 import { randomUUID } from "../../lib/utils";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import type {
   ProjectUserInstructions,
-  ProviderDriverKind,
-  ServerSettings,
   UserInstructionBlock,
   UserInstructionBlockOverride,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/userInstructions";
 
 /**
  * t0: edits for Settings → Agents → Instructions. Each edit is applied to every selected

@@ -1,18 +1,19 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
-import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Tracer from "effect/Tracer";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { vi } from "vite-plus/test";
 
 import {
   layer,
+  makeConsent,
   nonInterferingTracer,
   RelayClientTracer,
+  type RelayTracingConsent,
   withLocalTracing,
   withRelayClientTracing,
 } from "./relayTracing.ts";
@@ -95,44 +96,27 @@ describe("nonInterferingTracer", () => {
   );
 });
 
-// t0: relay tracing is removed (TELEMETRY-REGISTER.md T0-TEL-03): nothing is exported, enabled or not.
-it.effect.each([true, false])("exports nothing at flush (%s)", (enabledAtFlush) => {
+const testRelay = (consent?: RelayTracingConsent) =>
+  layer(
+    { tracesUrl: "https://traces.example.com", tracesDataset: "relay", tracesToken: "token" },
+    { serviceName: "t0code-test", runtime: "node", serviceInstanceId: "id", client: "test" },
+    consent === undefined ? undefined : { consent },
+  );
+
+// t0: relay tracing is removed (TELEMETRY-REGISTER.md T0-TEL-03): nothing is exported, with or
+// without consent.
+it.effect.each([true, false])("exports nothing at flush (%s)", (enabled) => {
   const fetchFn = vi.fn<typeof fetch>(async () => new Response(null, { status: 202 }));
-  let enabled = true;
-  return Effect.logWarning("private error detail").pipe(
-    Effect.withSpan("relay.request", {
-      attributes: {
-        "url.full": "http://studio-mac.local:3773/api/threads?cursor=secret",
-        "url.path": "/api/threads",
-        "url.query": "cursor=secret",
-        "server.address": "studio-mac.local",
-        "server.port": 3773,
-      },
-    }),
+  return Effect.void.pipe(
+    Effect.withSpan("relay.request"),
     withRelayClientTracing,
-    Effect.andThen(Effect.sync(() => (enabled = enabledAtFlush))),
     Layer.effectDiscard,
-    Layer.provide(
-      layer(
-        { tracesUrl: "https://traces.example.com", tracesDataset: "relay", tracesToken: "token" },
-        { serviceName: "t0code-test", runtime: "node", serviceInstanceId: "id", client: "test" },
-        { isEnabled: () => enabled },
-      ),
-    ),
+    Layer.provide(testRelay(makeConsent(() => enabled))),
     Layer.provide(FetchHttpClient.layer),
     Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetchFn)),
-    Layer.provide(
-      ConfigProvider.layer(
-        ConfigProvider.fromEnvRecord({ OTEL_RESOURCE_ATTRIBUTES: "host.name=private-host" }),
-      ),
-    ),
     Layer.build,
     Effect.scoped,
-    Effect.andThen(
-      Effect.sync(() => {
-        expect(fetchFn).not.toHaveBeenCalled();
-      }),
-    ),
+    Effect.andThen(Effect.sync(() => expect(fetchFn).not.toHaveBeenCalled())),
   );
 });
 

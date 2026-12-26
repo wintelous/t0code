@@ -19,7 +19,7 @@ set -eu
 
 repo="wintelous/t0code"
 base_url="${T0CODE_RELEASE_BASE_URL:-https://github.com/${repo}/releases/download}"
-t3_home="${T0CODE_HOME:-$HOME/.t3}"
+t3_home="${T0CODE_HOME:-$HOME/.t0c}"
 case "$t3_home" in
   /*) ;;
   *)
@@ -221,12 +221,13 @@ case "$version" in
     ;;
 esac
 
-stem="t3-${version}-${platform}-${arch}"
+stem="t0c-${version}-${platform}-${arch}"
 archive="${stem}.tar.gz"
 versions_dir="${t3_home}/runtime/versions"
 target_dir="${versions_dir}/${version}"
 
-if [ -f "${target_dir}/.install-complete" ] && [ "$(cat "${target_dir}/.install-complete")" = "$version" ]; then
+if [ -f "${target_dir}/t0c" ] && [ -x "${target_dir}/t0c" ] &&
+  [ -f "${target_dir}/.install-complete" ] && [ "$(cat "${target_dir}/.install-complete")" = "$version" ]; then
   step "Version ${version} is already downloaded."
 else
   mkdir -p "$versions_dir"
@@ -297,7 +298,7 @@ script_t3() {
 # Exactly <versions>/<version>/t0c ($1 under $2), never another program inside a version.
 version_t3() {
   case "$1" in "$2"/*) ;; *) return 1 ;; esac
-  case "${1#"$2"/}" in */*/*) return 1 ;; */t3) return 0 ;; *) return 1 ;; esac
+  case "${1#"$2"/}" in */*/*) return 1 ;; */t0c) return 0 ;; *) return 1 ;; esac
 }
 slot_empty=true
 if [ -e "${bin_dir}/t0c" ] || [ -L "${bin_dir}/t0c" ]; then
@@ -325,7 +326,7 @@ if [ -e "${bin_dir}/t0c" ] || [ -L "${bin_dir}/t0c" ]; then
       owned=true
     fi
   fi
-  "$owned" || fail "another t0c is already at ${bin_dir}/t3. Remove it and run this again, or run ${target_dir}/t0c directly."
+  "$owned" || fail "another t0c is already at ${bin_dir}/t0c. Remove it and run this again, or run ${target_dir}/t0c directly."
 fi
 launcher_tmp="$(mktemp "${bin_dir}/.t3.XXXXXX")"
 trap 'rm -f "$launcher_tmp"' EXIT
@@ -335,7 +336,7 @@ launcher_script "${target_dir}/t0c" > "$launcher_tmp"
 chmod 755 "$launcher_tmp"
 # An empty spot is hard-linked without -f, so a file that appears after the check above is kept.
 if "$slot_empty"; then
-  ln "$launcher_tmp" "${bin_dir}/t0c" || fail "could not write ${bin_dir}/t3; something else was created there."
+  ln "$launcher_tmp" "${bin_dir}/t0c" || fail "could not write ${bin_dir}/t0c; something else was created there."
 else
   # Known race, accepted: a file written here after the ownership check above is overwritten.
   # mv replaces a legacy symlink rather than writing through it.
@@ -382,7 +383,7 @@ if [ -n "$path_rest" ]; then
   esac
 fi
 # A t0c earlier on PATH runs instead; the PATH command adds this folder last.
-# A PATH entry with a trailing slash gives `dir//t3`.
+# A PATH entry with a trailing slash gives `dir//t0c`.
 first_t3="$(command -v t0c 2>/dev/null | tr -s / || true)"
 case "$first_t3" in "" | "${bin_dir}/t0c") first_t3= ;; esac
 if [ -n "$first_t3" ]; then

@@ -3,6 +3,11 @@
 Connect a phone, browser, or another desktop app to T0 Code running on a different
 machine. That machine must stay running and reachable while you work.
 
+Closing the desktop app's last window stops its local server. On Windows and Linux, turn on
+**Settings → Labs → Keep running in tray** to keep it running until you choose **Quit** from the tray
+icon; on Linux this needs a desktop with a system tray. For unattended access, use the
+[background service](./background-service.md).
+
 T0 Code reaches other machines directly: over your local network, your tailnet (Tailscale or a
 self-hosted headscale server) or SSH. T0 Code's cloud relay (T0 Connect) is not part of T0 Code.
 
@@ -232,6 +237,11 @@ Sharing & access** on the host, or on a headless host with `t0c auth session lis
 `t0c auth session revoke <id>`. A desktop that can still sign in over SSH pairs
 again on its next connect.
 
+If you open the T0 Code app on the host itself while a server started over SSH uses the host's
+default T0 Code home, the app stops that server and uses the home, and the SSH environment
+reconnects to the app's server. This interrupts work running on that server. A server from a newer
+T0 Code version is left running, and the app explains how to stop it.
+
 For Antigravity's Google callback on a remote host, see
 [remote sign-in](./providers-antigravity.md#sign-in-from-a-remote-device).
 
@@ -371,15 +381,9 @@ Link two machines, such as your laptop and a VPS, and agents on one can work on
 the other: launch, message, wait on and stop its threads, answer their
 questions, and manage its queues, projects and scheduled tasks.
 
-Linked environments is a beta. Turn it on for both machines in **Settings →
-Labs**; on mobile, **Settings → Labs** lists each connected machine. On a
-headless server, open its address in a browser and pair to reach its **Settings
-→ Labs**, or add `"linkedEnvironmentsEnabled": true` to `settings.json` in its
-`userdata` directory, such as `~/.t0c/userdata/settings.json`; a running server
-picks it up. While it is
-off on either machine, agents start nothing over a link between them. A task
-already running on the other machine still finishes, and if that machine has it
-off, its result arrives once it is back on.
+Update both machines first. A machine on an older version refuses links unless **Settings → Labs →
+Linked environments** is on there (or `"linkedEnvironmentsEnabled": true` in its
+`userdata/settings.json`).
 
 On the machine you will work from, open **Settings → Environments → Linked environments**,
 choose **Link**, and pick the other machine or enter its address. The list
@@ -507,9 +511,36 @@ any other thread on web and desktop, and a shorter read-only list on mobile.
   here. A command's output shows as of when you open its row.
 - If this app is already connected to that machine, the thread opens there as
   usual instead.
-- You need permission to read threads on the machine you are connected to, and
-  Linked environments must be on there. Both machines need a version of T0 Code
-  that has this view.
+- You need permission to read threads on the machine you are connected to. Both
+  machines need a version of T0 Code that has this view.
+
+### Continue a thread on another machine
+
+A thread can move to a linked machine with its conversation and its code: commits you have not pushed, uncommitted edits and new files. Choose **Continue on another machine** from the thread's menu or the command palette (the thread's long-press menu on mobile), then pick the machine. The thread has to be idle.
+
+You can also tell the agent to move it, for example "I need to wrap up, move this to my VPS". The agent can only ask: a card in the thread lets you pick the machine and confirm, or decline. Once you accept, the agent finishes its reply, then the thread moves and picks up where it said it would. Sending a message before then cancels the move.
+
+If you choose a machine this app is connected to and it still needs a link, you can set up that link from the move card. If the project is missing, choose **Add project and move** to clone it on the destination as part of the move.
+
+A **No project** thread continues in its own new folder under **No project** on the other machine. Update T0 Code on both machines first. The folder can contain up to 10,000 files and folders and must fit in a 50 MiB transfer. Files excluded by `.gitignore`, `.env` files and their variants, and `node_modules` stay behind. The move stops if the folder contains links, special files, nested Git repositories, or names with colons or backslashes. If the other machine treats two names as the same file, the move also stops. In both cases the original thread stays active.
+
+A Git checkout continues in a new worktree of the project with the same repository. After either kind of move, the copy here becomes read-only with a way to open it there.
+
+If the thread's branch is already checked out on the other machine, that checkout is left alone and the new worktree starts without a branch, on the thread's commit. Scheduled tasks that send to the thread stay on this machine and turn off the next time they run, so create them again on the other machine. Ignored files such as `.env` stay behind, and a move larger than 50 MB asks you to push the branch first. A long conversation arrives with its most recent messages. Submodules are checked out on the other machine from their remotes according to its worktree submodule setting (a move with uncommitted submodule or parent gitlink changes is refused if that setting is **Skip**—commit the parent gitlink change or choose another submodule setting on the other machine), so commit and push any changes inside a submodule first; run `git submodule init -- <path>` there if you later run Git submodule commands in the moved worktree.
+
+If the other machine's branch is not checked out there and has commits this one lacks, the move is refused and nothing changes on either side. Outside **No project**, the thread's folder must be a Git repository with at least one commit.
+
+Update T0 Code on both machines before moving a thread with Git LFS files or subagent branches. Stage any renames, copies or deletions of LFS files before moving. Commit and push new or changed LFS content first. LFS files inside a submodule cannot move.
+
+Git LFS files arrive as pointers. To download their contents, the other machine needs Git LFS installed and a trusted LFS endpoint. If the agent cannot verify the endpoint, it will ask you to confirm it before downloading.
+
+Let subagents finish or stop them before moving. Their threads stay on the original machine. The conversation brings their tasks and last reports, with shorter summaries for older tasks when space is limited.
+
+If a subagent’s separate checkout has only pushed commits that the thread’s branch lacks, the report gives the remote commit. Unpushed work travels as a branch named `t0code/moved/…`. Its last commit includes any uncommitted changes. If the staged version differed, the preceding commit preserves it. These branches travel with the thread on later moves. The report lists work left behind, for example when a checkout contains unpushed LFS files or the bundle would exceed 50 MB.
+
+If the other machine has one of these subagent branches checked out at a different commit, the move is refused. Switch that worktree to another branch before you try again.
+
+Over a link with less than full access, the thread arrives limited the way that link's delegated work is: it runs at most in the link's mode, and its agent cannot change your other threads there or use that machine's links. Moving it from an app that is also connected to the other machine lifts this. Otherwise open the thread there and choose **Make it a normal thread**.
 
 ## Manage or revoke access
 
@@ -518,9 +549,16 @@ pairing links and revoke client sessions. Revoking an unused link prevents new
 pairings; revoke a device's session to remove its existing access. Command-line
 management is available through `t0c auth --help`.
 
-When the app connects to more than one environment, choose one at the top of the
-page. A desktop app with **Local environment** off can manage a background
+The page covers every environment at once. It lists each client once, with when it last connected to
+each environment, followed by the pairing links still open. Pick one environment at the top on web
+and desktop, or in the filter on mobile, to see only that one, along with what belongs to that
+computer, such as network access and its MCP address. A desktop app with **Local environment** off can manage a background
 service on the same machine this way.
+
+Open a device to revoke it on every environment shown that lists it and that you can manage. **Sign
+out all other clients** signs out every client except this one, ends unused pairing links, and breaks
+the links other machines have to these environments. The app names any environment where a client may
+still have access, so you can try again there.
 
 A session with an open connection stays listed after its access credential
 expires.
