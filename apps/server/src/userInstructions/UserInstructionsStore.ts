@@ -1,11 +1,10 @@
+import type { ProjectId, ProviderThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import {
-  type ProjectId,
-  type ProviderDriverKind,
-  type ProviderThreadId,
   ResolvedUserInstructions,
   type ThreadUserInstructionsState,
   UserInstructionsProblem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/userInstructions";
 import { resolveUserInstructions } from "@t3tools/shared/userInstructions";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

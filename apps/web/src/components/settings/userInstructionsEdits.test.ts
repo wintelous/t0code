@@ -1,10 +1,7 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderDriverKind,
-  type ServerSettings,
-  type UserInstructionBlock,
-} from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
+import type { UserInstructionBlock } from "@t3tools/contracts/userInstructions";
 import { effectiveUserInstructionBlocks } from "@t3tools/shared/userInstructions";
 import { describe, expect, it } from "vite-plus/test";
 

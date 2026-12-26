@@ -1,12 +1,11 @@
 import type { SVGProps } from "react";
 
+import { T3_WORDMARK_PATH } from "./t3WordmarkPath";
+
 export function T3Wordmark(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox="15.5309 37 94.3941 56.96" xmlns="http://www.w3.org/2000/svg">
-      <path
-        d="M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509ZM87.6 37C99.198 37 108.6 49.544 108.6 65C108.6 80.456 99.198 93 87.6 93C76.002 93 66.6 80.456 66.6 65C66.6 49.544 76.002 37 87.6 37ZM87.6 48C83.127 48 79.5 55.616 79.5 65C79.5 74.384 83.127 82 87.6 82C92.073 82 95.7 74.384 95.7 65C95.7 55.616 92.073 48 87.6 48Z"
-        fill="currentColor"
-      />
+      <path d={T3_WORDMARK_PATH} fill="currentColor" />
     </svg>
   );
 }

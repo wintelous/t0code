@@ -18,19 +18,20 @@ See [Install T0 Code](./install.md#command-line) for installation (`curl -fsSL h
 
 ## Background service and updates
 
-| Command                         | Description                                                                                                                                         |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `t0c service`                   | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
-| `t0c update [version]`          | Update `t0c` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                                   |
-| `t0c install` / `t0c uninstall` | Install or remove the `t0c` launcher and background service (keeps `~/.t0c/userdata`).                                                              |
+| Command                | Description                                                                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `t0c service`          | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
+| `t0c update [version]` | Update `t0c` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                                   |
+| `t0c install`          | Install this version as the `t0c` command. To install the background service, run `t0c service install`.                                            |
+| `t0c uninstall`        | Remove the launcher, background service, and downloaded versions (keeps `~/.t0c/userdata` and `service.env`).                                       |
 
 ## Threads, projects, and workflows
 
-| Command        | Description                                                                                                                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `t0c thread`   | Script threads on the host (`start`, `send`, `show`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-t3-thread). |
-| `t0c project`  | Manage projects on the host (e.g. `t0c project add <path> --track <folder>`).                                                                                                                                 |
-| `t0c workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                        |
+| Command        | Description                                                                                                                                                                                                                                                 |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `t0c thread`   | Script threads on the host (`start`, `send`, `show`, `configure`, `settle`, `unsettle`, `list`; supports `--wait`, `--json`, `--worktree`, `--local`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-t3-thread). |
+| `t0c project`  | Manage projects on the host (e.g. `t0c project add <path> --track <folder>`).                                                                                                                                                                               |
+| `t0c workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                                                                      |
 
 ## Environments, auth, themes, and policy
 
@@ -39,14 +40,15 @@ See [Install T0 Code](./install.md#command-line) for installation (`curl -fsSL h
 | `t0c environment` | Name this environment on every device (`t0c environment name "Big Box"`, `--reset`), or link peer environments (`link <addr> --pairing-code <code> --access <mode>`, `--from <file>`). |
 | `t0c auth`        | Manage pairing codes, sessions, and T0 Connect device approvals (`pairing create`, `session list/revoke/issue`, `connect-device list/approve/revoke`).                                 |
 | `t0c theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                    |
-| `t0c policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                              |
+| `t0c policy`      | Validate, inspect, sign, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`, `sign`).                                |
 
 ## Diagnostics and maintenance
 
 | Command             | Description                                                                                                |
 | ------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `t0c doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`).                                       |
+| `t0c doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read. |
 | `t0c browser setup` | One-time Linux host setup (AppArmor sandbox profile, libraries, fonts) for the headless preview browser.   |
+| `t0c browser open`  | Open a URL in the thread's built-in browser or the default browser; Linux terminals use it as `BROWSER`.   |
 | `t0c trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`).                             |
 | `t0c triage`        | Launch Claude Code, Codex, or Antigravity in your terminal with the T0 Code triage playbook.               |
 | `t0c feedback`      | Send or inspect agent feedback reports (`list [--json]`, `--kind`, `--subject`, `--expected`, `--actual`). |

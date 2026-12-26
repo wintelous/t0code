@@ -19,10 +19,10 @@ describe("prompt-link-model", () => {
         repo: "wintelous/t0code",
         extra: "ignored",
       }),
-    ).toBe("prompt=Review+this&repo=pingdotgg%2Ft0code");
+    ).toBe("prompt=Review+this&repo=wintelous%2Ft0code");
     expect(
       promptLinkSearchFromQuery(new URLSearchParams("prompt=Hi&pr=wintelous/t0code/12&foo=bar")),
-    ).toBe("prompt=Hi&pr=pingdotgg%2Ft0code%2F12");
+    ).toBe("prompt=Hi&pr=wintelous%2Ft0code%2F12");
     expect(withoutPromptLinkParams({ prompt: "Hi", repo: "a/b", keep: 1 })).toEqual({ keep: 1 });
   });
 
@@ -38,9 +38,11 @@ describe("prompt-link-model", () => {
   });
 
   it("decides whether to fill, keep, or ask before replacing a thread draft", () => {
-    expect(linkedThreadDraftAction("   ", "Hello")).toBe("fill");
-    expect(linkedThreadDraftAction("Hello", "Hello")).toBe("keep");
-    expect(linkedThreadDraftAction("Existing draft", "Hello")).toBe("ask");
+    expect(linkedThreadDraftAction("   ", "Hello", false)).toBe("fill");
+    expect(linkedThreadDraftAction("Hello", "Hello", false)).toBe("keep");
+    expect(linkedThreadDraftAction("Existing draft", "Hello", false)).toBe("ask");
+    expect(linkedThreadDraftAction("", "Hello", true)).toBe("ask");
+    expect(linkedThreadDraftAction("Hello", "Hello", true)).toBe("ask");
   });
 
   it("orders scratch environments by most recent thread activity", () => {
