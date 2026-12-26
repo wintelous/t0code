@@ -3,9 +3,9 @@ name: T0 iOS
 # t0: builds the iOS app for your own iPhones. Start it from the Actions tab, or push a
 # t0/ios-* branch to try a change before it reaches main.
 #
-# Without the signing secrets it only checks that the app compiles. With them it uploads the
-# signed app, encrypted: this repository is public, so anyone signed in to GitHub can download its
-# artifacts, and a signed app names the Apple team and the registered devices.
+# The app is uploaded unsigned and signed on your own Mac (IOS-APP.md in the workspace), so the
+# Apple certificate and the profiles never reach GitHub. This repository is public and so is the
+# download: it holds only what is built from this source.
 
 on:
   workflow_dispatch:
@@ -62,30 +62,6 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
           xcodebuild -version
 
-      - name: Check signing secrets
-        id: signing
-        env:
-          CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
-          CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-          PROFILE_APP: ${{ secrets.IOS_PROFILE_APP }}
-          PROFILE_WIDGETS: ${{ secrets.IOS_PROFILE_WIDGETS }}
-          PROFILE_SHARING: ${{ secrets.IOS_PROFILE_SHARING }}
-          DOWNLOAD_PASSWORD: ${{ secrets.IOS_DOWNLOAD_PASSWORD }}
-        run: |
-          missing=()
-          for name in CERTIFICATE_P12 CERTIFICATE_PASSWORD PROFILE_APP PROFILE_WIDGETS PROFILE_SHARING DOWNLOAD_PASSWORD; do
-            if [ -z "${!name}" ]; then missing+=("IOS_$name"); fi
-          done
-          if [ ${#missing[@]} -eq 0 ]; then
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-          elif [ ${#missing[@]} -eq 6 ]; then
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "No signing secrets: this run only checks that the app compiles." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::error::Missing signing secrets: ${missing[*]}"
-            exit 1
-          fi
-
       - name: Setup dependencies
         uses: ./.github/actions/setup-ci-deps
         with:
@@ -98,8 +74,7 @@ jobs:
           node_modules/.bin/expo prebuild --clean --platform ios --no-install
           cd ios && pod install
 
-      - name: Check that the app compiles
-        if: steps.signing.outputs.signed != 'true'
+      - name: Build the unsigned app
         working-directory: apps/mobile/ios
         run: |
           xcodebuild build -workspace T0Code.xcworkspace -scheme T0Code -configuration Release \
@@ -107,50 +82,19 @@ jobs:
             -IDEBuildingContinueBuildingAfterErrors=YES CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild.log" 2>&1 ||
             { grep -E "error:|warning: .*Script" "$RUNNER_TEMP/xcodebuild.log" | head -50; tail -100 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
 
-      - name: Set up signing
-        if: steps.signing.outputs.signed == 'true'
-        env:
-          CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
-          CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-          PROFILE_APP: ${{ secrets.IOS_PROFILE_APP }}
-          PROFILE_WIDGETS: ${{ secrets.IOS_PROFILE_WIDGETS }}
-          PROFILE_SHARING: ${{ secrets.IOS_PROFILE_SHARING }}
-        run: .github/scripts/t0-ios-signing.sh
-
-      - name: Build the signed app
-        if: steps.signing.outputs.signed == 'true'
-        working-directory: apps/mobile/ios
+      # Zipped here because upload-artifact drops symlinks and executable bits.
+      - name: Pack the app
         run: |
-          run() {
-            "$@" > "$RUNNER_TEMP/xcodebuild.log" 2>&1 ||
-              { grep "error:" "$RUNNER_TEMP/xcodebuild.log" | head -50; tail -100 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
-          }
-          run xcodebuild archive -workspace T0Code.xcworkspace -scheme T0Code -configuration Release \
-            -destination generic/platform=iOS -derivedDataPath "$RUNNER_TEMP/build" \
-            -archivePath "$RUNNER_TEMP/T0Code.xcarchive"
-          run xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/T0Code.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export"
-
-      - name: Encrypt the app
-        if: steps.signing.outputs.signed == 'true'
-        env:
-          DOWNLOAD_PASSWORD: ${{ secrets.IOS_DOWNLOAD_PASSWORD }}
-        run: |
+          app="$RUNNER_TEMP/build/Build/Products/Release-iphoneos/T0Code.app"
+          test -f "$app/main.jsbundle"
+          ls "$app/PlugIns"
           mkdir "$RUNNER_TEMP/upload"
-          /usr/bin/openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:DOWNLOAD_PASSWORD \
-            -in "$(ls "$RUNNER_TEMP"/export/*.ipa)" -out "$RUNNER_TEMP/upload/T0-Code.ipa.enc"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/upload/T0-Code-unsigned.zip"
 
-      - name: Upload the encrypted app
-        if: steps.signing.outputs.signed == 'true'
+      - name: Upload the unsigned app
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: t0-code-ios-${{ matrix.runner }}
-          path: ${{ runner.temp }}/upload/T0-Code.ipa.enc
+          name: t0-code-ios-unsigned-${{ matrix.runner }}
+          path: ${{ runner.temp }}/upload/T0-Code-unsigned.zip
           if-no-files-found: error
           retention-days: 7
-
-      - name: Remove signing files
-        if: always() && steps.signing.outputs.signed == 'true'
-        run: |
-          security delete-keychain "$RUNNER_TEMP/t0-signing.keychain-db" || true
-          rm -rf "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
